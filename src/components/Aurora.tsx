@@ -10,6 +10,7 @@ export function Aurora({ className = '' }: { className?: string }) {
       <span className="aurora-band b3" />
       <span className="aurora-glow" />
       <span className="aurora-stars" />
+      <span className="aurora-beam" />
       <span className="aurora-ground" />
     </div>
   );

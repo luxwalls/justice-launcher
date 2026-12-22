@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Aurora } from './components/Aurora';
 import { CreateInstanceModal } from './components/CreateInstanceModal';
 import { Icon } from './components/Icons';
+import { Particles } from './components/Particles';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { SplashScreen } from './components/SplashScreen';
 import { TitleBar } from './components/TitleBar';
 import { TopNav } from './components/TopNav';
 import {
@@ -20,6 +22,7 @@ import {
   updateInstance,
 } from './lib/api';
 import { hexToRgb, loaderLabel, ramGb, shade } from './lib/format';
+import { sfxClick, sfxError, sfxPrimary, sfxSuccess, sfxTab } from './lib/sfx';
 import {
   DEFAULT_PROFILE,
   DEFAULT_SETTINGS,
@@ -66,8 +69,53 @@ export default function App() {
   const [showCreate, setShowCreate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [expandedBar, setExpandedBar] = useState(false);
+  const [bootDone, setBootDone] = useState(false);
+  const [splashGone, setSplashGone] = useState(false);
   const jobRef = useRef(job);
   jobRef.current = job;
+
+  /* ---------------- splash timing ---------------- */
+  useEffect(() => {
+    const id = window.setTimeout(() => setBootDone(true), 2600);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const splashLeaving = ready && bootDone;
+
+  useEffect(() => {
+    if (!splashLeaving) return;
+    const id = window.setTimeout(() => setSplashGone(true), 750);
+    return () => window.clearTimeout(id);
+  }, [splashLeaving]);
+
+  /* ---------------- click sounds ---------------- */
+  useEffect(() => {
+    const onActivate = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const el = target?.closest<HTMLElement>('button, [role="button"], .inst-card, .inst-row');
+      if (!el) return;
+      if (el instanceof HTMLButtonElement && el.disabled) return;
+      const cls = el.classList;
+      if (
+        cls.contains('jc-playbtn') ||
+        cls.contains('jc-newbtn') ||
+        (cls.contains('btn') && cls.contains('primary'))
+      ) {
+        sfxPrimary();
+      } else if (
+        cls.contains('tn-tab') ||
+        cls.contains('accent-dot') ||
+        cls.contains('cm-ltab') ||
+        cls.contains('wb')
+      ) {
+        sfxTab();
+      } else {
+        sfxClick();
+      }
+    };
+    document.addEventListener('click', onActivate, true);
+    return () => document.removeEventListener('click', onActivate, true);
+  }, []);
 
   /* ---------------- initial load ---------------- */
   useEffect(() => {
@@ -143,6 +191,7 @@ export default function App() {
             progress: 100,
             error: null,
           });
+          sfxSuccess();
           void refreshInstances();
         } else if (e.type === 'error') {
           setJob({
@@ -151,6 +200,7 @@ export default function App() {
             label: 'Error',
             error: e.message ?? 'Something went wrong',
           });
+          sfxError();
         } else if (e.type === 'exit') {
           setJob({
             ...base,
@@ -296,6 +346,8 @@ export default function App() {
   return (
     <div id="window-frame">
       <Aurora className="frame-bg" />
+      <Particles accent={settings.accent || DEFAULT_SETTINGS.accent} />
+      {!splashGone && <SplashScreen leaving={splashLeaving} />}
       <TitleBar />
       <TopNav
         page={page}
@@ -306,12 +358,7 @@ export default function App() {
       />
 
       <main id="app">
-        {!ready ? (
-          <div className="splash">
-            <img src="/logo.png" alt="" />
-            <span>Loading launcher…</span>
-          </div>
-        ) : page === 'play' ? (
+        {!ready ? null : page === 'play' ? (
           <PlayPage
             instances={instances}
             selected={selected}

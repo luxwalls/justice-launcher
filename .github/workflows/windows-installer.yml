@@ -3,6 +3,8 @@ name: Windows installer
 # Builds the Windows NSIS installer on a Windows runner and attaches it to the
 # v0.1.0 release. The installer embeds the WebView2 offline installer, so it
 # is too large to upload by hand (about 290 MB).
+#
+# Rebuild trigger: premium UI (splash, glow, shine, particles, click sounds).
 
 on:
   push:
