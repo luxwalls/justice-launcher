@@ -33,7 +33,7 @@
     "icon": ["icons/icon.png"],
     "windows": {
       "webviewInstallMode": {
-        "type": "downloadBootstrapper",
+        "type": "offlineInstaller",
         "silent": true
       },
       "nsis": {

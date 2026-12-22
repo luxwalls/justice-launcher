@@ -163,13 +163,33 @@ fn find_installed_version(root: &Path, prefix: &str) -> Option<String> {
     names.pop()
 }
 
-fn java_program(settings: &Settings) -> String {
-    let custom = settings.java_path.trim();
-    if custom.is_empty() {
-        "java".to_string()
+/// Java that ships next to the launcher (Linux bundle): <app dir>/runtime/bin/java.
+fn bundled_java() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let bin = if cfg!(windows) { "java.exe" } else { "java" };
+    let java = dir.join("runtime").join("bin").join(bin);
+    if java.exists() {
+        Some(java)
     } else {
-        custom.to_string()
+        None
     }
+}
+
+/// Pick the Java to use: custom path, then bundled runtime, then "java" on PATH.
+fn resolve_java(java_path: &str) -> String {
+    let custom = java_path.trim();
+    if !custom.is_empty() {
+        custom.to_string()
+    } else if let Some(bundled) = bundled_java() {
+        bundled.to_string_lossy().to_string()
+    } else {
+        "java".to_string()
+    }
+}
+
+fn java_program(settings: &Settings) -> String {
+    resolve_java(&settings.java_path)
 }
 
 /* ------------------------------------------------------------------ */
@@ -470,11 +490,7 @@ where
                 &format!("{} {lv}", inst.loader),
                 95.0,
             );
-            let java = if java_path.trim().is_empty() {
-                "java".to_string()
-            } else {
-                java_path.trim().to_string()
-            };
+            let java = resolve_java(java_path);
             let output = tokio::process::Command::new(&java)
                 .arg("-jar")
                 .arg(&installer)
