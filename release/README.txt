@@ -22,9 +22,10 @@ Justice-Launcher-0.1.0-windows-x64-portable.zip
 
 LINUX (64-bit, self-contained)
 ------------------------------
-Justice-Launcher-0.1.0-linux-x64.tar.gz
+Justice-Launcher-0.1.0-linux-x64.tar.xz
   Extract it, then run:
 
+      tar -xJf Justice-Launcher-0.1.0-linux-x64.tar.xz
       cd Justice-Launcher-linux-x64
       chmod +x JusticeLauncher.sh
       ./JusticeLauncher.sh

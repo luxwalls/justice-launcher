@@ -22,7 +22,7 @@ Do not run the Windows files with Wine on Linux: WebView2 does not work in Wine.
 
 ### Linux, 64-bit (self-contained)
 
-- `Justice-Launcher-0.1.0-linux-x64.tar.gz` - extract, then run `./JusticeLauncher.sh` inside the folder.
+- `Justice-Launcher-0.1.0-linux-x64.tar.xz` - extract with `tar -xJf Justice-Launcher-0.1.0-linux-x64.tar.xz`, then run `./JusticeLauncher.sh` inside the folder.
 
 The Linux package includes everything it needs: the launcher, the WebKit engine, the GTK libraries and Java 25. It does not need Wine or extra packages. It needs an X11 desktop or XWayland, a working OpenGL driver, and glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch).
 
