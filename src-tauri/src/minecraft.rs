@@ -10,6 +10,7 @@
 //!   - Forge:    maven.minecraftforge.net installer (run with Java)
 //!   - NeoForge: maven.neoforged.net installer (run with Java)
 
+use crate::auth::Account;
 use crate::{Instance, Profile, Settings};
 use serde_json::Value;
 use std::fs;
@@ -240,11 +241,17 @@ pub fn offline_uuid(name: &str) -> String {
 }
 
 /// Builds the Java command line for an installed instance.
+///
+/// `account` is the signed-in account (Microsoft, Ely.by or guest). When it is
+/// `None` the launcher falls back to an offline profile with the saved name.
+/// `injector_jar` adds authlib-injector for Ely.by sessions.
 pub fn prepare_launch(
     instances_root: &Path,
     inst: &Instance,
     settings: &Settings,
     profile: &Profile,
+    account: Option<&Account>,
+    injector_jar: Option<&Path>,
 ) -> Result<(String, Vec<String>, PathBuf), String> {
     let root = instances_root.join(&inst.id);
     let mc = inst.mc_version.as_str();
@@ -335,27 +342,56 @@ pub fn prepare_launch(
         .unwrap_or("legacy")
         .to_string();
     let version_type = parent["type"].as_str().unwrap_or("release").to_string();
-    let uuid = offline_uuid(&profile.name);
+
+    // Player identity: the active account wins; otherwise offline profile.
+    let (player_name, uuid, token, user_type, xuid) = match account {
+        Some(acc) if !acc.name.is_empty() => {
+            let kind = match acc.kind.as_str() {
+                "microsoft" => "msa",
+                "elyby" => "mojang",
+                _ => "legacy",
+            };
+            let token = if acc.access_token.is_empty() {
+                "0".to_string()
+            } else {
+                acc.access_token.clone()
+            };
+            let uuid = if acc.uuid.is_empty() {
+                offline_uuid(&acc.name)
+            } else {
+                acc.uuid.clone()
+            };
+            let xuid = acc.xuid.clone().unwrap_or_else(|| "0".to_string());
+            (acc.name.clone(), uuid, token, kind.to_string(), xuid)
+        }
+        _ => (
+            profile.name.clone(),
+            offline_uuid(&profile.name),
+            "0".to_string(),
+            "legacy".to_string(),
+            "0".to_string(),
+        ),
+    };
 
     let mut rep: Vec<(&str, String)> = vec![
-        ("${auth_player_name}", profile.name.clone()),
+        ("${auth_player_name}", player_name),
         ("${auth_uuid}", uuid),
-        ("${auth_access_token}", "0".to_string()),
-        ("${auth_session}", "0".to_string()),
+        ("${auth_access_token}", token.clone()),
+        ("${auth_session}", token),
         ("${version_name}", mc.to_string()),
         ("${game_directory}", root.to_string_lossy().to_string()),
         ("${assets_root}", assets_dir.to_string_lossy().to_string()),
         ("${game_assets}", assets_dir.to_string_lossy().to_string()),
         ("${assets_index_name}", assets_index_name),
         ("${version_type}", version_type),
-        ("${user_type}", "legacy".to_string()),
+        ("${user_type}", user_type),
         ("${natives_directory}", natives_dir.to_string_lossy().to_string()),
         ("${launcher_name}", "JusticeLauncher".to_string()),
         ("${launcher_version}", "0.1.0".to_string()),
         ("${classpath}", classpath.clone()),
         ("${library_directory}", libraries_dir.to_string_lossy().to_string()),
         ("${classpath_separator}", sep.to_string()),
-        ("${auth_xuid}", "0".to_string()),
+        ("${auth_xuid}", xuid),
         ("${clientid}", "0".to_string()),
         ("${resolution_width}", "854".to_string()),
         ("${resolution_height}", "480".to_string()),
@@ -397,6 +433,13 @@ pub fn prepare_launch(
             "-Djava.library.path={}",
             natives_dir.to_string_lossy()
         ));
+    }
+    // authlib-injector: makes the game talk to Ely.by for auth, skins and capes.
+    if let Some(jar) = injector_jar {
+        jvm_args.insert(
+            0,
+            format!("-javaagent:{}={}", jar.to_string_lossy(), crate::auth::ELY_AUTHLIB_URL),
+        );
     }
     jvm_args.push("-cp".to_string());
     jvm_args.push(classpath);

@@ -92,3 +92,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload v0.1.0 Justice-Launcher-Setup-0.1.0-x64.exe --clobber
+
+      - name: Build and upload Windows portable zip
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p portable
+          cp "src-tauri/target/release/justice-launcher.exe" "portable/Justice Launcher.exe"
+          DLL=$(find src-tauri/target/release -name WebView2Loader.dll | head -n 1)
+          if [ -n "$DLL" ]; then cp "$DLL" portable/; fi
+          ls -la portable
+          (cd portable && 7z a -tzip ../Justice-Launcher-0.1.0-windows-x64-portable.zip .)
+          gh release upload v0.1.0 Justice-Launcher-0.1.0-windows-x64-portable.zip --clobber

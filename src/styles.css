@@ -4447,3 +4447,358 @@ button {
   opacity: 0;
   cursor: pointer;
 }
+
+/* ------------------------------------------------------------------ */
+/* Accounts: sign-in modal + account popover extras                    */
+/* ------------------------------------------------------------------ */
+
+.acct-box {
+  width: 620px;
+}
+
+.acct-now {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: linear-gradient(100deg, rgba(var(--primary-rgb), 0.16), rgba(var(--accent-rgb), 0.06));
+}
+
+.acct-now-av {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, var(--purple-dim), var(--accent));
+  box-shadow: 0 6px 16px rgba(var(--accent-rgb), 0.3);
+}
+
+.acct-now-av.sm {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.acct-now-av.ghost {
+  background: var(--white-04);
+  color: var(--t3);
+  border: 1px dashed var(--border-hi);
+  box-shadow: none;
+}
+
+.acct-now-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.acct-now-text b {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acct-now-text span {
+  font-size: 11.5px;
+  color: var(--t3);
+}
+
+.acct-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.acct-tabs .cm-ltab {
+  flex: 1;
+  justify-content: center;
+  height: 40px;
+}
+
+.acct-tabs .cm-ltab small {
+  opacity: 0.72;
+  font-weight: 500;
+}
+
+.acct-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(6, 4, 14, 0.5);
+}
+
+.acct-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--t2);
+  line-height: 1.5;
+}
+
+.acct-lead svg {
+  color: var(--purple-hi);
+  flex: none;
+  margin-top: 2px;
+}
+
+.acct-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.acct-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--t3);
+  line-height: 1.5;
+}
+
+.acct-mainbtn {
+  width: 100%;
+}
+
+.acct-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.acct-actions .acct-mainbtn {
+  flex: 1;
+  min-width: 180px;
+}
+
+.acct-codebox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  border: 1px dashed rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.acct-code-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--t3);
+}
+
+.acct-code {
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #fff;
+  user-select: text;
+  text-shadow: 0 0 22px rgba(var(--accent-rgb), 0.55);
+}
+
+.acct-linkrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.acct-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.acct-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.acct-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.acct-saved-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--white-04);
+}
+
+.acct-saved-row.on {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.acct-active-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--purple-hi);
+}
+
+.cm-notice.green-line {
+  background: rgba(74, 222, 128, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.25);
+  color: var(--green);
+}
+
+.cm-input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Account popover extras */
+.ap-badge.microsoft {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--purple-hi);
+  border-color: rgba(var(--accent-rgb), 0.32);
+}
+
+.ap-badge.elyby {
+  background: rgba(74, 222, 128, 0.12);
+  color: var(--green);
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.ap-others {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ap-others-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--t4);
+  margin-bottom: 2px;
+}
+
+.ap-other {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--t2);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.ap-other:hover {
+  background: var(--white-06);
+  color: var(--t1);
+  border-color: var(--border);
+}
+
+.ap-other-av {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, var(--purple-dim), var(--accent));
+}
+
+.ap-other-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.ap-other-type {
+  font-size: 10.5px;
+  color: var(--t3);
+}
+
+.ap-signout {
+  margin-top: 8px;
+  width: 100%;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  background: rgba(248, 113, 113, 0.08);
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ap-signout:hover {
+  background: rgba(248, 113, 113, 0.18);
+}
+
+.ap-edit.secondary {
+  margin-top: 8px;
+  background: var(--white-04);
+  border-color: var(--border);
+  color: var(--t2);
+}
+
+.ap-edit.secondary:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.link-btn.inline {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  font-size: inherit;
+  height: auto;
+}
+
+/* Keep the top nav (and its account popover) above the page content. */
+#topnav {
+  z-index: 30;
+}

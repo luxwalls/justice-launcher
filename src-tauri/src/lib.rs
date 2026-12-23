@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod content;
 pub mod download;
 pub mod install;
@@ -179,6 +180,8 @@ pub struct AppState {
     pub installs: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Start time (ms) of running games, keyed by instance id.
     pub started_at: Mutex<HashMap<String, u64>>,
+    /// Saved accounts (Microsoft, Ely.by, guest) and the active one.
+    pub accounts: Mutex<auth::AccountStore>,
 }
 
 /* ------------------------------------------------------------------ */
@@ -578,12 +581,46 @@ async fn launch_instance(
         .map(|p| p.clone())
         .unwrap_or_default();
     let root = instances_root(&state);
+    let data_dir = state.data_dir.clone();
+
+    emit_stage(&app, &id, "Launch", "checking the account session", 6.0);
+
+    // Active account: renew the session first when it is old or empty.
+    let mut account = state
+        .accounts
+        .lock()
+        .ok()
+        .and_then(|s| s.active().cloned());
+    if let Some(acc) = account.as_mut() {
+        auth::ensure_fresh(acc).await?;
+        if let Ok(mut store) = state.accounts.lock() {
+            if let Some(slot) = store.accounts.iter_mut().find(|a| a.id == acc.id) {
+                *slot = acc.clone();
+                auth::save_store(&data_dir, &store);
+            }
+        }
+    }
+
+    // Ely.by needs authlib-injector as a Java agent.
+    let injector = match account.as_ref().map(|a| a.kind.as_str()) {
+        Some("elyby") => {
+            emit_stage(&app, &id, "Launch", "preparing Ely.by session", 8.0);
+            Some(auth::ensure_injector(&data_dir).await?)
+        }
+        _ => None,
+    };
 
     emit_stage(&app, &id, "Launch", "building the classpath", 10.0);
-    let (program, args, cwd) = prepare_launch(&root, &inst, &settings, &profile)?;
+    let (program, args, cwd) = prepare_launch(
+        &root,
+        &inst,
+        &settings,
+        &profile,
+        account.as_ref(),
+        injector.as_deref(),
+    )?;
 
     // Put the chosen skin + cape (and the wardrobe mod) into the game folder.
-    let data_dir = state.data_dir.clone();
     wardrobe::sync_to_instance(&app, &data_dir, &cwd, &inst);
 
     let mut cmd = std::process::Command::new(&program);
@@ -866,6 +903,35 @@ fn open_instance_folder(
         .map_err(|e| format!("Could not open the folder: {e}"))
 }
 
+/// Open a web link in the user's default browser (sign-in pages).
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("Only web links can be opened.".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("explorer");
+        c.arg(&url);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg(&url);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(&url);
+        c
+    };
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the browser: {e}"))
+}
+
 /* ------------------------------------------------------------------ */
 /* Entry point                                                         */
 /* ------------------------------------------------------------------ */
@@ -881,6 +947,7 @@ pub fn run() {
             let instances: Vec<Instance> = load_json(&data_dir.join("instances.json"));
             let settings: Settings = load_json(&data_dir.join("settings.json"));
             let profile: Profile = load_json(&data_dir.join("profile.json"));
+            let accounts = auth::load_store(&data_dir);
             app.manage(AppState {
                 data_dir,
                 instances: Mutex::new(instances),
@@ -889,6 +956,7 @@ pub fn run() {
                 running: Mutex::new(HashMap::new()),
                 installs: Mutex::new(HashMap::new()),
                 started_at: Mutex::new(HashMap::new()),
+                accounts: Mutex::new(accounts),
             });
             Ok(())
         })
@@ -910,7 +978,17 @@ pub fn run() {
             content::toggle_content,
             content::delete_content,
             content::install_content,
-            wardrobe::save_wardrobe
+            wardrobe::save_wardrobe,
+            open_url,
+            auth::get_accounts,
+            auth::set_active_account,
+            auth::remove_account,
+            auth::microsoft_start_login,
+            auth::microsoft_poll_login,
+            auth::microsoft_refresh_account,
+            auth::elyby_login,
+            auth::elyby_refresh_account,
+            auth::guest_login
         ])
         .run(tauri::generate_context!())
         .expect("error while running Justice Launcher");

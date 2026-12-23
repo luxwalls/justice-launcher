@@ -17,6 +17,9 @@ import { capeUrl, findDesign, skinUrl, WARDROBE, type WardrobeDesign } from '../
 interface Props {
   profile: Profile;
   onSave: (profile: Profile) => Promise<void>;
+  /** When signed in, the account owns the player name. */
+  lockedName?: string | null;
+  onManageAccount?: () => void;
 }
 
 /** Small canvas with one cape texture drawn on it. */
@@ -53,7 +56,7 @@ function FaceThumb({ id }: { id: string }) {
   return <canvas ref={ref} className="face-thumb" />;
 }
 
-export function SkinsPage({ profile, onSave }: Props) {
+export function SkinsPage({ profile, onSave, lockedName, onManageAccount }: Props) {
   const [draft, setDraft] = useState<Profile>(profile);
   const [fileError, setFileError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -78,7 +81,7 @@ export function SkinsPage({ profile, onSave }: Props) {
   const trimmed = draft.name.trim();
   const dirty = useMemo(
     () =>
-      draft.name !== profile.name ||
+      (!lockedName && draft.name !== profile.name) ||
       draft.model !== profile.model ||
       (draft.skinDataUrl ?? null) !== (profile.skinDataUrl ?? null) ||
       (draft.capeId ?? null) !== (profile.capeId ?? null),
@@ -184,7 +187,7 @@ export function SkinsPage({ profile, onSave }: Props) {
     setSaving(true);
     try {
       await onSave({
-        name: trimmed || 'Player',
+        name: lockedName || trimmed || 'Player',
         model: draft.model,
         skinDataUrl: draft.skinDataUrl ?? null,
         capeId: draft.capeId ?? null,
@@ -283,10 +286,22 @@ export function SkinsPage({ profile, onSave }: Props) {
                   value={draft.name}
                   maxLength={16}
                   placeholder="Player"
+                  disabled={!!lockedName}
                   onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
                 />
                 <div className="cm-hint">
-                  3 to 16 characters. Offline profiles use this name in game.
+                  {lockedName ? (
+                    <>
+                      Signed in as <b>{lockedName}</b>. The account sets the player name.{' '}
+                      {onManageAccount && (
+                        <button className="link-btn inline" onClick={onManageAccount}>
+                          Switch account or sign out
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    '3 to 16 characters. Offline profiles use this name in game. Or sign in from the account menu (top right) to use a Microsoft, Ely.by or guest account.'
+                  )}
                 </div>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccountModal } from './components/AccountModal';
 import { Aurora } from './components/Aurora';
 import { CreateInstanceModal } from './components/CreateInstanceModal';
 import { Icon } from './components/Icons';
@@ -11,6 +12,7 @@ import {
   cancelInstall,
   createInstance,
   deleteInstance,
+  getAccounts,
   getInstanceOverview,
   installInstance,
   isTauri,
@@ -19,8 +21,10 @@ import {
   loadProfile,
   loadSettings,
   openInstanceFolder,
+  removeAccount,
   saveProfile,
   saveSettings,
+  setActiveAccount,
   subscribeJob,
   syncWardrobe,
   updateInstance,
@@ -29,8 +33,11 @@ import { loaderLabel, ramGb } from './lib/format';
 import { sfxClick, sfxError, sfxPrimary, sfxSuccess, sfxTab } from './lib/sfx';
 import { applyTheme } from './lib/theme';
 import {
+  DEFAULT_ACCOUNTS,
   DEFAULT_PROFILE,
   DEFAULT_SETTINGS,
+  type Account,
+  type AccountStore,
   type CreateInstanceInput,
   type Instance,
   type InstanceOverview,
@@ -60,12 +67,14 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+  const [accounts, setAccounts] = useState<AccountStore>(DEFAULT_ACCOUNTS);
   const [job, setJob] = useState<JobState>(IDLE_JOB);
   const [overview, setOverview] = useState<InstanceOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewTick, setOverviewTick] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
   const [expandedBar, setExpandedBar] = useState(false);
   const [bootDone, setBootDone] = useState(false);
   const [splashGone, setSplashGone] = useState(false);
@@ -122,10 +131,11 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const [list, s, p] = await Promise.all([
+        const [list, s, p, acc] = await Promise.all([
           listInstances(),
           loadSettings(),
           loadProfile(),
+          getAccounts().catch(() => DEFAULT_ACCOUNTS),
         ]);
         if (cancelled) return;
         const sorted = [...list].sort(
@@ -134,9 +144,17 @@ export default function App() {
         setInstances(sorted);
         setSelectedId(sorted[0]?.id ?? null);
         setSettings({ ...DEFAULT_SETTINGS, ...s });
-        setProfile({ ...DEFAULT_PROFILE, ...p });
-        // Make sure the desktop wardrobe files match the saved profile.
+        const store: AccountStore = {
+          activeId: acc.activeId ?? null,
+          accounts: acc.accounts ?? [],
+        };
+        setAccounts(store);
+        const active = store.accounts.find((a) => a.id === store.activeId) ?? null;
         const merged = { ...DEFAULT_PROFILE, ...p };
+        // A signed-in account owns the player name.
+        if (active) merged.name = active.name;
+        setProfile(merged);
+        // Make sure the desktop wardrobe files match the saved profile.
         if (merged.capeId || merged.skinDataUrl) void syncWardrobe(merged);
       } finally {
         if (!cancelled) setReady(true);
@@ -242,6 +260,7 @@ export default function App() {
       if (e.key !== 'Escape') return;
       setShowCreate(false);
       setShowSettings(false);
+      setShowAccount(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -251,6 +270,45 @@ export default function App() {
     () => instances.find((i) => i.id === selectedId) ?? null,
     [instances, selectedId],
   );
+
+  const activeAccount = useMemo(
+    () => accounts.accounts.find((a) => a.id === accounts.activeId) ?? null,
+    [accounts],
+  );
+
+  /** Take a new account store from the backend and keep the profile name in sync. */
+  const applyAccountStore = useCallback((store: AccountStore) => {
+    setAccounts(store);
+    const active = store.accounts.find((a) => a.id === store.activeId) ?? null;
+    if (active) {
+      setProfile((prev) => {
+        if (prev.name === active.name) return prev;
+        const next = { ...prev, name: active.name };
+        void saveProfile(next).catch(() => undefined);
+        return next;
+      });
+    }
+  }, []);
+
+  const handleSelectAccount = async (id: string) => {
+    try {
+      const store = await setActiveAccount(id);
+      applyAccountStore(store);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleSignOut = async (account: Account) => {
+    const ok = window.confirm(`Sign out of "${account.name}"? The saved login is removed from this PC.`);
+    if (!ok) return;
+    try {
+      const store = await removeAccount(account.id);
+      applyAccountStore(store);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   /* ---------------- overview for the selected instance ---------------- */
   useEffect(() => {
@@ -391,9 +449,11 @@ export default function App() {
   };
 
   const handleSaveProfile = async (p: Profile) => {
-    await saveProfile(p);
-    setProfile(p);
-    void syncWardrobe(p);
+    // A signed-in account owns the player name.
+    const next = activeAccount ? { ...p, name: activeAccount.name } : p;
+    await saveProfile(next);
+    setProfile(next);
+    void syncWardrobe(next);
   };
 
   const handleSelect = (id: string) => setSelectedId(id);
@@ -424,8 +484,13 @@ export default function App() {
         page={page}
         onPage={setPage}
         profile={profile}
+        account={activeAccount}
+        accounts={accounts}
         onSettings={() => setShowSettings(true)}
         onEditProfile={() => setPage('skins')}
+        onAccounts={() => setShowAccount(true)}
+        onSelectAccount={(id) => void handleSelectAccount(id)}
+        onSignOut={(acc) => void handleSignOut(acc)}
       />
 
       <main id="app">
@@ -467,7 +532,12 @@ export default function App() {
         ) : page === 'mods' ? (
           <ModsPage instances={instances} defaultInstanceId={selectedId} />
         ) : (
-          <SkinsPage profile={profile} onSave={handleSaveProfile} />
+          <SkinsPage
+            profile={profile}
+            onSave={handleSaveProfile}
+            lockedName={activeAccount?.name ?? null}
+            onManageAccount={() => setShowAccount(true)}
+          />
         )}
       </main>
 
@@ -576,6 +646,12 @@ export default function App() {
         settings={settings}
         onChange={patchSettings}
         onClose={() => setShowSettings(false)}
+      />
+      <AccountModal
+        open={showAccount}
+        onClose={() => setShowAccount(false)}
+        accounts={accounts}
+        onChanged={applyAccountStore}
       />
     </div>
   );

@@ -244,8 +244,9 @@ export function SettingsDrawer({ open, settings, onChange, onClose }: Props) {
             </div>
             <div className="set-hint">
               This is an independent rebuild. It uses the official Mojang version manifest,
-              Modrinth and the public Fabric, Forge and NeoForge endpoints. Accounts are
-              offline profiles in this build.
+              Modrinth and the public Fabric, Forge and NeoForge endpoints. Sign in with
+              Microsoft (premium), Ely.by (free) or a guest name from the account menu
+              (top right).
             </div>
           </section>
         </div>

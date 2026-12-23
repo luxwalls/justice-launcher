@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Page, Profile } from '../lib/types';
+import {
+  ACCOUNT_TYPE_LABEL,
+  ACCOUNT_TYPE_SHORT,
+  type Account,
+  type AccountStore,
+  type Page,
+  type Profile,
+} from '../lib/types';
 import { findDesign } from '../lib/wardrobe';
 import { Icon, type IconName } from './Icons';
 
@@ -7,8 +14,13 @@ interface TopNavProps {
   page: Page;
   onPage: (p: Page) => void;
   profile: Profile;
+  account: Account | null;
+  accounts: AccountStore;
   onSettings: () => void;
   onEditProfile: () => void;
+  onAccounts: () => void;
+  onSelectAccount: (id: string) => void;
+  onSignOut: (account: Account) => void;
 }
 
 const TABS: { id: Page; label: string; icon: IconName }[] = [
@@ -18,7 +30,18 @@ const TABS: { id: Page; label: string; icon: IconName }[] = [
   { id: 'skins', label: 'Skins', icon: 'user' },
 ];
 
-export function TopNav({ page, onPage, profile, onSettings, onEditProfile }: TopNavProps) {
+export function TopNav({
+  page,
+  onPage,
+  profile,
+  account,
+  accounts,
+  onSettings,
+  onEditProfile,
+  onAccounts,
+  onSelectAccount,
+  onSignOut,
+}: TopNavProps) {
   const [open, setOpen] = useState(false);
   const popRef = useRef<HTMLDivElement>(null);
 
@@ -31,14 +54,16 @@ export function TopNav({ page, onPage, profile, onSettings, onEditProfile }: Top
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const initial = (profile.name.trim()[0] ?? 'P').toUpperCase();
-  const faceUrl = profile.name.trim()
-    ? `https://mc-heads.net/avatar/${encodeURIComponent(profile.name.trim())}/64`
+  const shownName = account?.name || profile.name || 'Player';
+  const initial = (shownName.trim()[0] ?? 'P').toUpperCase();
+  const faceUrl = shownName.trim()
+    ? `https://mc-heads.net/avatar/${encodeURIComponent(shownName.trim())}/64`
     : '';
   const [faceOk, setFaceOk] = useState(true);
   const cape = findDesign(profile.capeId);
+  const others = accounts.accounts.filter((a) => a.id !== accounts.activeId);
 
-  useEffect(() => setFaceOk(true), [profile.name]);
+  useEffect(() => setFaceOk(true), [shownName]);
 
   return (
     <div id="topnav">
@@ -77,41 +102,86 @@ export function TopNav({ page, onPage, profile, onSettings, onEditProfile }: Top
             ) : (
               <span className="tn-av">{initial}</span>
             )}
-            <span>{profile.name || 'Player'}</span>
+            <span>{shownName}</span>
             <Icon name="chevron" size={12} />
           </button>
 
           {open && (
             <div className="acct-pop">
               <div className="ap-head">
-                <span className="ap-title">Profile</span>
-                <span className="ap-badge">Offline</span>
+                <span className="ap-title">Account</span>
+                <span className={`ap-badge ${account ? account.type : 'guest'}`}>
+                  {account ? ACCOUNT_TYPE_SHORT[account.type] : 'Not signed in'}
+                </span>
               </div>
               <div className="ap-row">
-                <span className="ap-k">Username</span>
-                <span className="ap-v">{profile.name || 'Player'}</span>
+                <span className="ap-k">Player</span>
+                <span className="ap-v">{shownName}</span>
               </div>
               <div className="ap-row">
-                <span className="ap-k">Skin model</span>
-                <span className="ap-v">{profile.model === 'slim' ? 'Slim (Alex)' : 'Classic (Steve)'}</span>
+                <span className="ap-k">Sign-in</span>
+                <span className="ap-v">
+                  {account ? ACCOUNT_TYPE_LABEL[account.type] : 'Offline profile'}
+                </span>
               </div>
               <div className="ap-row">
                 <span className="ap-k">Cape</span>
                 <span className="ap-v">{cape ? cape.name : 'None'}</span>
               </div>
-              <div className="ap-row">
-                <span className="ap-k">Account type</span>
-                <span className="ap-v">Offline profile</span>
-              </div>
+
+              {others.length > 0 && (
+                <div className="ap-others">
+                  <span className="ap-others-lbl">Other accounts</span>
+                  {others.map((a) => (
+                    <button
+                      key={a.id}
+                      className="ap-other"
+                      onClick={() => {
+                        onSelectAccount(a.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="ap-other-av">{(a.name[0] ?? 'P').toUpperCase()}</span>
+                      <span className="ap-other-name">{a.name}</span>
+                      <span className="ap-other-type">{ACCOUNT_TYPE_SHORT[a.type]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <button
                 className="ap-edit"
+                onClick={() => {
+                  setOpen(false);
+                  onAccounts();
+                }}
+              >
+                <Icon name={account ? 'refresh' : 'user'} size={14} />
+                {account ? 'Switch or add account' : 'Sign in to an account'}
+              </button>
+
+              {account && (
+                <button
+                  className="ap-signout"
+                  onClick={() => {
+                    setOpen(false);
+                    onSignOut(account);
+                  }}
+                >
+                  <Icon name="x" size={13} />
+                  Sign out of {account.name}
+                </button>
+              )}
+
+              <button
+                className="ap-edit secondary"
                 onClick={() => {
                   setOpen(false);
                   onEditProfile();
                 }}
               >
-                <Icon name="user" size={14} />
-                Edit profile, skin and cape
+                <Icon name="image" size={14} />
+                Edit skin and cape
               </button>
             </div>
           )}

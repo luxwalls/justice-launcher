@@ -6,12 +6,13 @@ A Minecraft launcher for Windows and Linux with the Justice Client theme and lay
 
 - Instance list and version list (Vanilla, Fabric, Forge, NeoForge)
 - Install and launch Minecraft with a local Java runtime
+- Accounts: Microsoft (premium, device-code sign-in with refresh), Ely.by (free, email and password, with 2FA support) and guest (name only). Sign-in window matches the launcher theme
 - Fast, resumable downloads: parallel connections, multi-part files, retries with backoff, SHA-1 checks, cancel button (downloaded parts are kept for next time)
 - Play dashboard: worlds, instance stats, playtime, disk use, quick actions and tips
 - Mods and packs page: browse Modrinth (mods, resource packs, shaders) filtered to the selected instance version and loader, install with required dependencies, then enable, disable or remove files
 - Skins and wardrobe: player name, skin upload, 20 built-in capes with matching skins, front and back preview
 - Full theme editor: 8 presets plus custom primary color, secondary color and background
-- Offline player name, skin model and skin upload
+- Offline player name (used when no account is signed in), skin model and skin upload
 - Settings for memory, Java path, game folder and download threads
 
 ## Website
@@ -57,6 +58,7 @@ Everything is split into small files so one feature can change without touching 
   - `pages/ModsPage.tsx` - Modrinth browser, dependency install, installed files
   - `pages/SkinsPage.tsx` - profile, skin upload, wardrobe
   - `components/` - top nav, settings drawer, dashboard, modal, effects
+  - `components/AccountModal.tsx` - Microsoft, Ely.by and guest sign-in
   - `lib/types.ts` - data types, color lists, theme presets, defaults
   - `lib/theme.ts` - applies primary, secondary and background colors
   - `lib/modrinth.ts` - Modrinth search, version filter, install plan
@@ -65,7 +67,8 @@ Everything is split into small files so one feature can change without touching 
 - `src-tauri/src/` - Rust backend
   - `download.rs` - resumable parallel downloader (retries, ranges, SHA-1, cancel)
   - `install.rs` - install pipeline (version JSON, client, libraries, assets, loader)
-  - `minecraft.rs` - metadata helpers + launch command
+  - `minecraft.rs` - metadata helpers + launch command (uses the active account, adds authlib-injector for Ely.by)
+  - `auth.rs` - accounts: Microsoft device code + Xbox chain, Ely.by login/refresh, guest, token store
   - `content.rs` - install / list / toggle / delete instance content
   - `wardrobe.rs` - saves the wardrobe files and syncs them into instances
   - `lib.rs` - app state and Tauri commands
@@ -84,13 +87,16 @@ Everything is split into small files so one feature can change without touching 
 - **Mods page filters**: edit `buildFacets` in `src/lib/modrinth.ts`.
 - **Download behavior**: threads live in Settings (`download_threads`); the retry count and multi-part size are constants at the top of `src-tauri/src/download.rs`.
 - **Dashboard**: `src/components/InstanceDash.tsx`.
+- **Sign-in services**: endpoints and the Microsoft client id are constants at the top of `src-tauri/src/auth.rs`. Accounts are saved in `<data dir>/accounts.json` (mode 0600 on Linux/macOS). Passwords are never saved.
+- **Authlib-injector** (needed for Ely.by): version and URL are constants in `src-tauri/src/auth.rs`; the jar is downloaded once to `<data dir>/meta/`.
 
 ## Status
 
 - Vanilla and Fabric install and launch were tested on Linux with Java 25 in an earlier build.
 - The new downloader was tested on its own against real Mojang files: multi-part client download, cancel and resume, skip of valid files, 150 assets in parallel, clean failure on a missing file.
 - Forge and NeoForge: install code is included but not tested.
-- Accounts are offline profiles only.
+- Accounts: Microsoft device-code start, token polling error path, Ely.by login error path, Ely.by token validate, authlib-injector download and the Ely.by authlib metadata were checked against the live services from this machine. A full Microsoft sign-in with a real Minecraft account and a full Ely.by sign-in with a real password were not done here. The sign-in window, account switching, sign-out and the locked player name were checked in the browser preview (demo mode).
+- Windows installer and portable zip are rebuilt by the workflow from the latest code. The Linux package is the earlier build and does not include the accounts screen yet.
 - Justice Wardrobe mod: source is included and the build workflow compiles it best effort, but it has not been run in game yet. Without the mod jar, capes show in the launcher only.
 
 This is an independent rebuild. It uses the official Mojang version manifest, Modrinth and the public Fabric, Forge and NeoForge endpoints.

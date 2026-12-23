@@ -93,7 +93,7 @@ async fn main() {
         return;
     }
 
-    let (program, cmd_args, cwd) = match prepare_launch(&root, &inst, &settings, &profile) {
+    let (program, cmd_args, cwd) = match prepare_launch(&root, &inst, &settings, &profile, None, None) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("PREPARE_ERROR: {e}");

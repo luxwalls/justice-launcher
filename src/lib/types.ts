@@ -109,6 +109,66 @@ export interface ContentEvent {
   message?: string | null;
 }
 
+/* ------------------------------------------------------------------ */
+/* Accounts: Microsoft (premium), Ely.by (free), guest (offline)       */
+/* ------------------------------------------------------------------ */
+
+export type AccountType = 'microsoft' | 'elyby' | 'guest';
+
+export interface Account {
+  id: string;
+  type: AccountType;
+  name: string;
+  uuid: string;
+  accessToken: string;
+  refreshToken: string;
+  clientToken: string;
+  xuid?: string | null;
+  /** Microsoft session expiry (ms since epoch). 0 for Ely.by and guest. */
+  expiresAt: number;
+  skin?: string | null;
+  cape?: string | null;
+}
+
+export interface AccountStore {
+  activeId: string | null;
+  accounts: Account[];
+}
+
+export interface DeviceCodeInfo {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  interval: number;
+  expiresIn: number;
+}
+
+export interface MsPollResult {
+  status: 'pending' | 'slow_down' | 'done';
+  account?: Account;
+  interval?: number;
+}
+
+export interface ElyLoginResult {
+  needsTwoFactor: boolean;
+  account?: Account;
+  message?: string;
+}
+
+export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
+  microsoft: 'Microsoft · Premium',
+  elyby: 'Ely.by · Free',
+  guest: 'Guest · Offline',
+};
+
+export const ACCOUNT_TYPE_SHORT: Record<AccountType, string> = {
+  microsoft: 'Premium',
+  elyby: 'Ely.by free',
+  guest: 'Guest',
+};
+
+export const DEFAULT_ACCOUNTS: AccountStore = { activeId: null, accounts: [] };
+
 export const LOADERS: { id: Loader; label: string; blurb: string }[] = [
   { id: 'vanilla', label: 'Vanilla', blurb: 'Official game, no mods' },
   { id: 'fabric', label: 'Fabric', blurb: 'Lightweight and fast mod loader' },

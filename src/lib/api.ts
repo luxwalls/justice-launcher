@@ -1,9 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  Account,
+  AccountStore,
   ContentEvent,
   ContentFile,
   ContentKind,
   CreateInstanceInput,
+  DeviceCodeInfo,
+  ElyLoginResult,
   Instance,
   InstanceContent,
   InstanceOverview,
@@ -11,10 +15,11 @@ import type {
   Loader,
   LoaderVersion,
   McVersion,
+  MsPollResult,
   Profile,
   Settings,
 } from './types';
-import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './types';
+import { DEFAULT_ACCOUNTS, DEFAULT_PROFILE, DEFAULT_SETTINGS } from './types';
 import { capeUrl } from './wardrobe';
 
 export const isTauri =
@@ -595,4 +600,158 @@ export async function installContent(
     write(contentKey(instanceId), content);
   }
   emitContent({ instanceId, kind, name: file.filename, phase: 'done' });
+}
+
+/* ------------------------------------------------------------------ */
+/* Accounts: Microsoft (premium), Ely.by (free), guest (offline)       */
+/* ------------------------------------------------------------------ */
+
+const ACCOUNTS_KEY = 'jl.accounts.v1';
+
+function demoAccountStore(): AccountStore {
+  const raw = read<AccountStore>(ACCOUNTS_KEY, DEFAULT_ACCOUNTS);
+  return { activeId: raw.activeId ?? null, accounts: raw.accounts ?? [] };
+}
+
+function demoRemember(account: Account): Account {
+  const store = demoAccountStore();
+  const idx = store.accounts.findIndex((a) => a.id === account.id);
+  if (idx >= 0) store.accounts[idx] = account;
+  else store.accounts.push(account);
+  store.activeId = account.id;
+  write(ACCOUNTS_KEY, store);
+  return account;
+}
+
+export async function getAccounts(): Promise<AccountStore> {
+  if (isTauri) return invoke<AccountStore>('get_accounts');
+  return demoAccountStore();
+}
+
+export async function setActiveAccount(id: string): Promise<AccountStore> {
+  if (isTauri) return invoke<AccountStore>('set_active_account', { id });
+  const store = demoAccountStore();
+  if (!store.accounts.some((a) => a.id === id)) throw new Error('Account not found.');
+  store.activeId = id;
+  write(ACCOUNTS_KEY, store);
+  return store;
+}
+
+export async function removeAccount(id: string): Promise<AccountStore> {
+  if (isTauri) return invoke<AccountStore>('remove_account', { id });
+  const store = demoAccountStore();
+  store.accounts = store.accounts.filter((a) => a.id !== id);
+  if (store.activeId === id) store.activeId = store.accounts[0]?.id ?? null;
+  write(ACCOUNTS_KEY, store);
+  return store;
+}
+
+let demoPoll = 0;
+
+/** Step 1 of Microsoft sign-in: get the short code to type at microsoft.com/link. */
+export async function microsoftStartLogin(): Promise<DeviceCodeInfo> {
+  if (isTauri) return invoke<DeviceCodeInfo>('microsoft_start_login');
+  demoPoll = 0;
+  return {
+    deviceCode: 'demo',
+    userCode: 'JUST1CE',
+    verificationUri: 'https://www.microsoft.com/link',
+    interval: 2,
+    expiresIn: 900,
+  };
+}
+
+/** Step 2: poll until the user finished the browser sign-in. */
+export async function microsoftPollLogin(deviceCode: string): Promise<MsPollResult> {
+  if (isTauri) return invoke<MsPollResult>('microsoft_poll_login', { deviceCode });
+  demoPoll += 1;
+  if (demoPoll < 3) return { status: 'pending' };
+  const account: Account = {
+    id: 'microsoft:demo',
+    type: 'microsoft',
+    name: 'PremiumDemo',
+    uuid: '00000000-0000-3000-8000-000000000001',
+    accessToken: 'demo',
+    refreshToken: 'demo',
+    clientToken: '',
+    xuid: '0',
+    expiresAt: Date.now() + 3600_000,
+    skin: null,
+    cape: null,
+  };
+  return { status: 'done', account: demoRemember(account) };
+}
+
+/** Ely.by sign-in with email/nickname and password (plus 2FA code when asked). */
+export async function elybyLogin(
+  username: string,
+  password: string,
+  twoFactor?: string,
+): Promise<ElyLoginResult> {
+  if (isTauri) {
+    return invoke<ElyLoginResult>('elyby_login', {
+      username,
+      password,
+      twoFactor: twoFactor ?? null,
+    });
+  }
+  if (!username.trim() || !password) {
+    throw new Error('Enter your Ely.by email (or nickname) and password.');
+  }
+  if (password === '2fa' && !twoFactor) {
+    return { needsTwoFactor: true, message: 'Preview demo: enter any code to continue.' };
+  }
+  if (password === 'bad') {
+    throw new Error('Wrong email/nickname or password. Check your Ely.by details and try again.');
+  }
+  const base = username.split('@')[0].replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) || 'ElyPlayer';
+  const account: Account = {
+    id: 'elyby:demo',
+    type: 'elyby',
+    name: base,
+    uuid: '00000000-0000-3000-8000-000000000002',
+    accessToken: 'demo',
+    refreshToken: '',
+    clientToken: 'demo',
+    xuid: null,
+    expiresAt: 0,
+    skin: null,
+    cape: null,
+  };
+  return { needsTwoFactor: false, account: demoRemember(account) };
+}
+
+/** Guest account: username only, no password. */
+export async function guestLogin(username: string): Promise<Account> {
+  if (isTauri) return invoke<Account>('guest_login', { username });
+  const name = username.trim();
+  if (name.length < 3 || name.length > 16) {
+    throw new Error('Use 3 to 16 characters for the guest name.');
+  }
+  if (!/^[A-Za-z0-9_]+$/.test(name)) {
+    throw new Error('Use only letters, numbers and _ for the guest name.');
+  }
+  const account: Account = {
+    id: `guest:${name.toLowerCase()}`,
+    type: 'guest',
+    name,
+    uuid: '00000000-0000-3000-8000-000000000003',
+    accessToken: '',
+    refreshToken: '',
+    clientToken: '',
+    xuid: null,
+    expiresAt: 0,
+    skin: null,
+    cape: null,
+  };
+  return demoRemember(account);
+}
+
+/** Open a web link in the default browser (desktop app). */
+export async function openUrl(url: string): Promise<void> {
+  if (isTauri) {
+    await invoke('open_url', { url });
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
