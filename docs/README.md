@@ -2,7 +2,7 @@
 
 Official download hub and curated mod library for **Justice Launcher** — built in the **Justice Client** design system: dark violet glass, Space Grotesk, and an aurora night-sky backdrop (`#070510` / `#120c20` / `#8b5cf6` / `#f1edfb`).
 
-**Live site:** https://luxwalls.github.io/justice-launcher-website/
+**Live site:** https://luxwalls.github.io/justice-launcher/
 
 ## Features
 

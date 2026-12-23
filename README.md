@@ -9,6 +9,10 @@ A Minecraft launcher for Windows and Linux with the Justice Client theme and lay
 - Offline player name, skin model and skin upload, with a 3D preview
 - Settings for memory, Java path, game folder and accent color
 
+## Website
+
+Download hub, install guide and mod library: https://luxwalls.github.io/justice-launcher/
+
 ## Download
 
 Files are in [Releases](../../releases/tag/v0.1.0):
