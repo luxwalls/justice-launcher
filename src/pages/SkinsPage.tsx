@@ -2,16 +2,55 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Aurora } from '../components/Aurora';
 import { Icon } from '../components/Icons';
 import {
+  drawCape,
+  drawSkinBack,
   drawSkinFace,
   drawSkinFront,
   loadImageFromDataUrl,
+  loadImageFromUrl,
   readFileAsDataUrl,
+  urlToDataUrl,
 } from '../lib/skin';
 import type { Profile } from '../lib/types';
+import { capeUrl, findDesign, skinUrl, WARDROBE, type WardrobeDesign } from '../lib/wardrobe';
 
 interface Props {
   profile: Profile;
   onSave: (profile: Profile) => Promise<void>;
+}
+
+/** Small canvas with one cape texture drawn on it. */
+function CapeThumb({ id }: { id: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadImageFromUrl(capeUrl(id))
+      .then((img) => {
+        if (!cancelled && ref.current) drawCape(ref.current, img, 5);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+  return <canvas ref={ref} className="cape-thumb" />;
+}
+
+/** Small face preview of the matching skin. */
+function FaceThumb({ id }: { id: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadImageFromUrl(skinUrl(id))
+      .then((img) => {
+        if (!cancelled && ref.current) drawSkinFace(ref.current, img);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+  return <canvas ref={ref} className="face-thumb" />;
 }
 
 export function SkinsPage({ profile, onSave }: Props) {
@@ -22,6 +61,8 @@ export function SkinsPage({ profile, onSave }: Props) {
   const [bodyOk, setBodyOk] = useState(true);
   const [faceOk, setFaceOk] = useState(true);
   const [drag, setDrag] = useState(false);
+  const [view, setView] = useState<'front' | 'back'>('front');
+  const [capeImg, setCapeImg] = useState<HTMLImageElement | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
   const faceRef = useRef<HTMLCanvasElement>(null);
@@ -39,25 +80,59 @@ export function SkinsPage({ profile, onSave }: Props) {
     () =>
       draft.name !== profile.name ||
       draft.model !== profile.model ||
-      (draft.skinDataUrl ?? null) !== (profile.skinDataUrl ?? null),
+      (draft.skinDataUrl ?? null) !== (profile.skinDataUrl ?? null) ||
+      (draft.capeId ?? null) !== (profile.capeId ?? null),
     [draft, profile],
   );
 
-  // Draw the uploaded skin (front view + face) on canvas.
+  const hasUpload = !!draft.skinDataUrl;
+  const hasCape = !!draft.capeId;
+  const canCanvas = hasUpload || hasCape;
+  const showRemoteBody = !canCanvas && !!trimmed && bodyOk;
+  const showRemoteFace = !canCanvas && !!trimmed && faceOk;
+  const capeDesign = findDesign(draft.capeId);
+
+  // Load the cape texture for the preview.
   useEffect(() => {
-    if (!draft.skinDataUrl) return;
+    if (!draft.capeId) {
+      setCapeImg(null);
+      return;
+    }
     let cancelled = false;
-    loadImageFromDataUrl(draft.skinDataUrl)
+    loadImageFromUrl(capeUrl(draft.capeId))
+      .then((img) => {
+        if (!cancelled) setCapeImg(img);
+      })
+      .catch(() => {
+        if (!cancelled) setCapeImg(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft.capeId]);
+
+  // Draw the skin (front or back + cape) and the face on canvas.
+  useEffect(() => {
+    if (!canCanvas) return;
+    let cancelled = false;
+    const source: Promise<HTMLImageElement> = draft.skinDataUrl
+      ? loadImageFromDataUrl(draft.skinDataUrl)
+      : loadImageFromUrl(skinUrl(draft.capeId ?? ''));
+    source
       .then((img) => {
         if (cancelled) return;
-        if (frontRef.current) drawSkinFront(frontRef.current, img, draft.model === 'slim');
+        const slim = draft.model === 'slim';
+        if (frontRef.current) {
+          if (view === 'back') drawSkinBack(frontRef.current, img, slim, capeImg);
+          else drawSkinFront(frontRef.current, img, slim);
+        }
         if (faceRef.current) drawSkinFace(faceRef.current, img);
       })
       .catch(() => setFileError('Could not read this image. Use a 64x64 PNG skin file.'));
     return () => {
       cancelled = true;
     };
-  }, [draft.skinDataUrl, draft.model]);
+  }, [draft.skinDataUrl, draft.model, draft.capeId, capeImg, view, canCanvas]);
 
   const acceptFile = async (file: File | undefined | null) => {
     if (!file) return;
@@ -83,6 +158,27 @@ export function SkinsPage({ profile, onSave }: Props) {
     }
   };
 
+  const pickCape = async (design: WardrobeDesign | null) => {
+    setFileError('');
+    if (!design) {
+      setDraft((d) => ({ ...d, capeId: null }));
+      return;
+    }
+    try {
+      // Each cape has a matching skin. Pick both together.
+      const dataUrl = await urlToDataUrl(skinUrl(design.id));
+      setDraft((d) => ({
+        ...d,
+        capeId: design.id,
+        skinDataUrl: dataUrl,
+        model: 'classic',
+      }));
+    } catch {
+      setDraft((d) => ({ ...d, capeId: design.id }));
+      setFileError('Could not load the matching skin image.');
+    }
+  };
+
   const apply = async () => {
     if (!dirty || saving) return;
     setSaving(true);
@@ -91,6 +187,7 @@ export function SkinsPage({ profile, onSave }: Props) {
         name: trimmed || 'Player',
         model: draft.model,
         skinDataUrl: draft.skinDataUrl ?? null,
+        capeId: draft.capeId ?? null,
       });
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2400);
@@ -99,19 +196,16 @@ export function SkinsPage({ profile, onSave }: Props) {
     }
   };
 
-  const hasUpload = !!draft.skinDataUrl;
-  const showRemoteBody = !hasUpload && !!trimmed && bodyOk;
-  const showRemoteFace = !hasUpload && !!trimmed && faceOk;
-
   return (
     <div className="page-scroll">
       <div className="page-hdr">
         <div>
           <div className="page-title">
-            Skins <span>&amp; Profile</span>
+            Skins <span>&amp; Wardrobe</span>
           </div>
           <div className="page-sub">
-            Set your player name, skin model and skin. Saved locally for offline play.
+            Set your player name, upload a skin, and pick one of 20 capes with a matching
+            skin. Saved locally for offline play.
           </div>
         </div>
       </div>
@@ -123,7 +217,7 @@ export function SkinsPage({ profile, onSave }: Props) {
           <div className="stage-glow" />
           <span className="stage-label">Preview</span>
           <div className="stage-body">
-            {hasUpload ? (
+            {canCanvas ? (
               <canvas ref={frontRef} className="skin-canvas" />
             ) : showRemoteBody ? (
               <img
@@ -140,7 +234,24 @@ export function SkinsPage({ profile, onSave }: Props) {
             )}
           </div>
           <div className="stage-foot">
-            {hasUpload ? 'Uploaded skin (front view)' : 'Skin from the player name (via mc-heads.net)'}
+            {canCanvas ? (
+              <div className="view-toggle">
+                <button
+                  className={view === 'front' ? 'on' : ''}
+                  onClick={() => setView('front')}
+                >
+                  Front
+                </button>
+                <button
+                  className={view === 'back' ? 'on' : ''}
+                  onClick={() => setView('back')}
+                >
+                  Back{capeDesign ? ` · ${capeDesign.name} cape` : ''}
+                </button>
+              </div>
+            ) : (
+              'Skin from the player name (via mc-heads.net)'
+            )}
           </div>
         </div>
 
@@ -150,7 +261,7 @@ export function SkinsPage({ profile, onSave }: Props) {
             <div className="panel-title">Profile</div>
             <div className="profile-row">
               <div className="profile-av">
-                {hasUpload ? (
+                {canCanvas ? (
                   <canvas ref={faceRef} className="face-canvas" />
                 ) : showRemoteFace ? (
                   <img
@@ -234,18 +345,18 @@ export function SkinsPage({ profile, onSave }: Props) {
               />
             </div>
 
-            {hasUpload && (
+            {canCanvas && (
               <button
                 className="link-btn"
-                onClick={() => setDraft((d) => ({ ...d, skinDataUrl: null }))}
+                onClick={() => setDraft((d) => ({ ...d, skinDataUrl: null, capeId: null }))}
               >
-                Remove uploaded skin and use the name instead
+                Remove skin and cape, use the player name instead
               </button>
             )}
             {fileError && <div className="cm-notice red">{fileError}</div>}
             <div className="cm-hint">
-              With an uploaded file, the preview shows the front view drawn from the PNG.
-              Without one, the launcher loads the skin linked to the player name.
+              With an uploaded skin or a wardrobe cape, the preview is drawn from the PNG.
+              Without either, the launcher loads the skin linked to the player name.
             </div>
           </div>
 
@@ -258,6 +369,55 @@ export function SkinsPage({ profile, onSave }: Props) {
               {saving ? 'Saving…' : 'Apply profile'}
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Wardrobe */}
+      <div className="panel wardrobe">
+        <div className="wardrobe-head">
+          <div className="panel-title">Wardrobe · 20 capes with matching skins</div>
+          <div className="wardrobe-sub">
+            Pick a cape. The matching skin is applied too. In singleplayer, Fabric instances
+            show the cape in game when the Justice Wardrobe mod is installed (it is added
+            automatically on install).
+          </div>
+        </div>
+        <div className="wardrobe-grid">
+          <button
+            className={`cape-tile none ${!draft.capeId ? 'on' : ''}`}
+            onClick={() => pickCape(null)}
+            title="No cape"
+          >
+            <span className="cape-none">
+              <Icon name="x" size={20} />
+            </span>
+            <b>No cape</b>
+            <span>Keep only the skin</span>
+          </button>
+          {WARDROBE.map((d) => (
+            <button
+              key={d.id}
+              className={`cape-tile ${draft.capeId === d.id ? 'on' : ''}`}
+              style={{
+                background: `linear-gradient(160deg, ${d.dark} 0%, ${d.dark}cc 45%, ${d.base}44 100%)`,
+                borderColor: draft.capeId === d.id ? d.bright : undefined,
+              }}
+              onClick={() => pickCape(d)}
+              title={`${d.name} — ${d.tagline}`}
+            >
+              <span className="cape-art">
+                <CapeThumb id={d.id} />
+                <FaceThumb id={d.id} />
+              </span>
+              <b style={{ color: d.bright }}>{d.name}</b>
+              <span>{d.tagline}</span>
+              {draft.capeId === d.id && (
+                <span className="cape-check">
+                  <Icon name="check" size={11} strokeWidth={2.8} />
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       </div>
     </div>

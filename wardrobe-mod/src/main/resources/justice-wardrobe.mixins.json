@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "org.justice.wardrobe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["AbstractClientPlayerMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

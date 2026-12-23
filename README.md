@@ -6,8 +6,13 @@ A Minecraft launcher for Windows and Linux with the Justice Client theme and lay
 
 - Instance list and version list (Vanilla, Fabric, Forge, NeoForge)
 - Install and launch Minecraft with a local Java runtime
-- Offline player name, skin model and skin upload, with a 3D preview
-- Settings for memory, Java path, game folder and accent color
+- Fast, resumable downloads: parallel connections, multi-part files, retries with backoff, SHA-1 checks, cancel button (downloaded parts are kept for next time)
+- Play dashboard: worlds, instance stats, playtime, disk use, quick actions and tips
+- Mods and packs page: browse Modrinth (mods, resource packs, shaders) filtered to the selected instance version and loader, install with required dependencies, then enable, disable or remove files
+- Skins and wardrobe: player name, skin upload, 20 built-in capes with matching skins, front and back preview
+- Full theme editor: 8 presets plus custom primary color, secondary color and background
+- Offline player name, skin model and skin upload
+- Settings for memory, Java path, game folder and download threads
 
 ## Website
 
@@ -23,12 +28,6 @@ Files are in [Releases](../../releases/tag/v0.1.0):
 - `Justice-Launcher-0.1.0-windows-x64-portable.zip` - unzip and run `Justice Launcher.exe`. Keep `WebView2Loader.dll` in the same folder.
 
 Do not run the Windows files with Wine on Linux: WebView2 does not work in Wine. Use the Linux package instead.
-
-### Linux, 64-bit (self-contained)
-
-- `Justice-Launcher-0.1.0-linux-x64.tar.xz` - extract with `tar -xJf Justice-Launcher-0.1.0-linux-x64.tar.xz`, then run `./JusticeLauncher.sh` inside the folder.
-
-The Linux package includes everything it needs: the launcher, the WebKit engine, the GTK libraries and Java 25. It does not need Wine or extra packages. It needs an X11 desktop or XWayland, a working OpenGL driver, and glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch).
 
 ### Notes
 
@@ -48,19 +47,50 @@ npm run tauri build  # desktop app + installer
 
 The frontend is bundled into the app only when the Tauri `custom-protocol` feature is on. `npm run tauri build` enables it. A plain `cargo build --release` makes a dev binary that loads `http://localhost:3001` and shows a white window.
 
-Project layout:
+## Project layout
 
-- `src/` - React UI (Play, Instances, Skins pages)
-- `src-tauri/` - Rust backend (instances, version manifest, download, install, launch)
+Everything is split into small files so one feature can change without touching the rest.
+
+- `src/` - React UI
+  - `pages/PlayPage.tsx` - hero, dashboard, library
+  - `pages/InstancesPage.tsx` - instance list
+  - `pages/ModsPage.tsx` - Modrinth browser, dependency install, installed files
+  - `pages/SkinsPage.tsx` - profile, skin upload, wardrobe
+  - `components/` - top nav, settings drawer, dashboard, modal, effects
+  - `lib/types.ts` - data types, color lists, theme presets, defaults
+  - `lib/theme.ts` - applies primary, secondary and background colors
+  - `lib/modrinth.ts` - Modrinth search, version filter, install plan
+  - `lib/tips.ts` - dashboard tips
+  - `lib/wardrobe.ts` - generated list of capes (see below)
+- `src-tauri/src/` - Rust backend
+  - `download.rs` - resumable parallel downloader (retries, ranges, SHA-1, cancel)
+  - `install.rs` - install pipeline (version JSON, client, libraries, assets, loader)
+  - `minecraft.rs` - metadata helpers + launch command
+  - `content.rs` - install / list / toggle / delete instance content
+  - `wardrobe.rs` - saves the wardrobe files and syncs them into instances
+  - `lib.rs` - app state and Tauri commands
+- `scripts/gen_wardrobe.py` - generates the 20 capes, 20 matching skins and `src/lib/wardrobe.ts`
+- `wardrobe-mod/` - optional Fabric client mod (Justice Wardrobe) that shows the chosen cape and skin in game
+- `src-tauri/resources/wardrobe/` - mod jars bundled into the app (added by the build workflow)
 - `public/fonts/` - bundled UI fonts (no internet needed)
+- `docs/` - website (GitHub Pages)
 - `release/` - build output and README
+
+## How to change things later
+
+- **Colors and theme**: edit `PRIMARY_COLORS`, `ACCENTS`, `THEMES` or `DEFAULT_SETTINGS` in `src/lib/types.ts`. CSS reads the variables set in `src/lib/theme.ts`.
+- **Capes and skins**: edit `DESIGNS` in `scripts/gen_wardrobe.py`, then run `python3 scripts/gen_wardrobe.py` (needs Pillow). It rewrites the PNGs and `src/lib/wardrobe.ts`.
+- **Tips**: edit `src/lib/tips.ts`.
+- **Mods page filters**: edit `buildFacets` in `src/lib/modrinth.ts`.
+- **Download behavior**: threads live in Settings (`download_threads`); the retry count and multi-part size are constants at the top of `src-tauri/src/download.rs`.
+- **Dashboard**: `src/components/InstanceDash.tsx`.
 
 ## Status
 
-- Vanilla 26.4.1 and Fabric 26.4.1 + loader 0.20.1: install and launch tested on Linux with Java 25.
-- Linux bundle: the window opens and shows the UI in a headless X11 test.
-- Windows exe and installer: rebuilt with the fix, but not run on Windows yet.
+- Vanilla and Fabric install and launch were tested on Linux with Java 25 in an earlier build.
+- The new downloader was tested on its own against real Mojang files: multi-part client download, cancel and resume, skip of valid files, 150 assets in parallel, clean failure on a missing file.
 - Forge and NeoForge: install code is included but not tested.
 - Accounts are offline profiles only.
+- Justice Wardrobe mod: source is included and the build workflow compiles it best effort, but it has not been run in game yet. Without the mod jar, capes show in the launcher only.
 
-This is an independent rebuild. It uses the official Mojang version manifest and the public Fabric, Forge and NeoForge endpoints.
+This is an independent rebuild. It uses the official Mojang version manifest, Modrinth and the public Fabric, Forge and NeoForge endpoints.

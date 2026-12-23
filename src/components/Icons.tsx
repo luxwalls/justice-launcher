@@ -21,7 +21,13 @@ export type IconName =
   | 'clock'
   | 'refresh'
   | 'upload'
-  | 'info';
+  | 'info'
+  | 'puzzle'
+  | 'stop'
+  | 'palette'
+  | 'image'
+  | 'globe'
+  | 'shield';
 
 const PATHS: Record<IconName, string> = {
   play: 'M6 4.5v15l13-7.5-13-7.5z',
@@ -46,9 +52,18 @@ const PATHS: Record<IconName, string> = {
   refresh: 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5',
   upload: 'M12 16V5M7.5 8.5 12 4l4.5 4.5M5 20h14',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5',
+  puzzle:
+    'M9.5 4H4v5.5h2a1.5 1.5 0 1 1 0 3H4V18h5.5v-2a1.5 1.5 0 1 1 3 0v2H18v-5.5h-2a1.5 1.5 0 1 1 0-3h2V4h-5.5v2a1.5 1.5 0 1 1-3 0V4z',
+  stop: 'M7 7h10v10H7z',
+  palette:
+    'M12 21a9 9 0 1 1 0-18c5 0 9 3.6 9 8 0 2.6-2.1 4-4.5 4H15a2 2 0 0 0-1.6 3.2c.4.6.1 2.8-1.4 2.8zM7.5 11.5h.01M10 8h.01M14.5 8h.01M17 11h.01',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01',
+  globe:
+    'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9S14.5 18.3 12 21c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z',
+  shield: 'M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z',
 };
 
-const FILLED: IconName[] = ['play'];
+const FILLED: IconName[] = ['play', 'stop'];
 
 interface IconProps {
   name: IconName;

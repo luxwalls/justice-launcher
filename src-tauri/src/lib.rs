@@ -1,5 +1,11 @@
+pub mod content;
+pub mod download;
+pub mod install;
 pub mod minecraft;
+pub mod wardrobe;
 
+use install::install as install_minecraft;
+use install::is_cancelled;
 use minecraft::prepare_launch;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -7,7 +13,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Child;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -61,8 +68,14 @@ fn default_ram() -> u32 {
 fn default_true() -> bool {
     true
 }
-fn default_accent() -> String {
+fn default_primary() -> String {
     "#7c3aed".to_string()
+}
+fn default_accent() -> String {
+    "#8b5cf6".to_string()
+}
+fn default_threads() -> u32 {
+    16
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -74,12 +87,19 @@ pub struct Settings {
     pub java_path: String,
     #[serde(default)]
     pub game_dir: String,
+    /// Main theme color (backgrounds, aurora, brand).
+    #[serde(default = "default_primary")]
+    pub primary: String,
+    /// Secondary theme color (highlight, buttons, glow).
     #[serde(default = "default_accent")]
     pub accent: String,
     #[serde(default)]
     pub show_snapshots: bool,
     #[serde(default = "default_true")]
     pub keep_open: bool,
+    /// Parallel download connections.
+    #[serde(default = "default_threads")]
+    pub download_threads: u32,
 }
 
 impl Default for Settings {
@@ -88,9 +108,11 @@ impl Default for Settings {
             ram_mb: default_ram(),
             java_path: String::new(),
             game_dir: String::new(),
+            primary: default_primary(),
             accent: default_accent(),
             show_snapshots: false,
             keep_open: true,
+            download_threads: default_threads(),
         }
     }
 }
@@ -111,6 +133,8 @@ pub struct Profile {
     pub model: String,
     #[serde(default)]
     pub skin_data_url: Option<String>,
+    #[serde(default)]
+    pub cape_id: Option<String>,
 }
 
 impl Default for Profile {
@@ -119,6 +143,7 @@ impl Default for Profile {
             name: default_profile_name(),
             model: default_profile_model(),
             skin_data_url: None,
+            cape_id: None,
         }
     }
 }
@@ -150,6 +175,10 @@ pub struct AppState {
     pub settings: Mutex<Settings>,
     pub profile: Mutex<Profile>,
     pub running: Mutex<HashMap<String, Child>>,
+    /// Cancel flags for running installs, keyed by instance id.
+    pub installs: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Start time (ms) of running games, keyed by instance id.
+    pub started_at: Mutex<HashMap<String, u64>>,
 }
 
 /* ------------------------------------------------------------------ */
@@ -216,7 +245,7 @@ pub fn emit_error(app: &AppHandle, id: &str, message: &str) {
 }
 
 /// Base folder that holds every instance. Uses the custom game directory when set.
-fn instances_root(state: &AppState) -> PathBuf {
+pub(crate) fn instances_root(state: &AppState) -> PathBuf {
     let custom = state
         .settings
         .lock()
@@ -312,6 +341,9 @@ fn delete_instance(state: State<'_, AppState>, id: String) -> Result<(), String>
             let _ = child.wait();
         }
     }
+    if let Ok(mut installs) = state.installs.lock() {
+        installs.remove(&id);
+    }
     {
         let mut list = state
             .instances
@@ -404,14 +436,37 @@ async fn install_instance(
     {
         return Err("This instance is running. Close the game first.".to_string());
     }
-    let java = state
+    if state
+        .installs
+        .lock()
+        .map(|i| i.contains_key(&id))
+        .unwrap_or(false)
+    {
+        return Err("This instance is already installing.".to_string());
+    }
+    let (java, threads) = state
         .settings
         .lock()
-        .map(|s| s.java_path.clone())
-        .unwrap_or_default();
+        .map(|s| (s.java_path.clone(), s.download_threads))
+        .unwrap_or((String::new(), 16));
     let root = instances_root(&state);
 
-    match minecraft::install(&app, &root, &inst, &java).await {
+    let token = Arc::new(AtomicBool::new(false));
+    {
+        let mut installs = state
+            .installs
+            .lock()
+            .map_err(|_| "State lock failed".to_string())?;
+        installs.insert(id.clone(), token.clone());
+    }
+
+    let result = install_minecraft(&app, &root, &inst, &java, threads, token).await;
+
+    if let Ok(mut installs) = state.installs.lock() {
+        installs.remove(&id);
+    }
+
+    match result {
         Ok(()) => {
             {
                 let mut list = state
@@ -423,6 +478,10 @@ async fn install_instance(
                 }
                 save_json(&state.data_dir.join("instances.json"), &*list);
             }
+            // Keep the wardrobe mod / files in sync for Fabric instances.
+            let data_dir = state.data_dir.clone();
+            wardrobe::ensure_mod(&app, &root.join(&id), &inst);
+            wardrobe::sync_to_instance(&app, &data_dir, &root.join(&id), &inst);
             emit(
                 &app,
                 JobEvent {
@@ -438,10 +497,41 @@ async fn install_instance(
             );
             Ok(())
         }
+        Err(e) if is_cancelled(&e) => {
+            emit(
+                &app,
+                JobEvent {
+                    instance_id: Some(id),
+                    kind: "cancelled",
+                    label: None,
+                    detail: None,
+                    progress: None,
+                    line: None,
+                    message: Some("Install cancelled. Downloaded files are kept for next time.".to_string()),
+                    code: None,
+                },
+            );
+            Ok(())
+        }
         Err(e) => {
             emit_error(&app, &id, &e);
             Err(e)
         }
+    }
+}
+
+#[tauri::command]
+fn cancel_install(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    let installs = state
+        .installs
+        .lock()
+        .map_err(|_| "State lock failed".to_string())?;
+    match installs.get(&id) {
+        Some(flag) => {
+            flag.store(true, Ordering::Relaxed);
+            Ok(true)
+        }
+        None => Ok(false),
     }
 }
 
@@ -492,6 +582,10 @@ async fn launch_instance(
     emit_stage(&app, &id, "Launch", "building the classpath", 10.0);
     let (program, args, cwd) = prepare_launch(&root, &inst, &settings, &profile)?;
 
+    // Put the chosen skin + cape (and the wardrobe mod) into the game folder.
+    let data_dir = state.data_dir.clone();
+    wardrobe::sync_to_instance(&app, &data_dir, &cwd, &inst);
+
     let mut cmd = std::process::Command::new(&program);
     cmd.args(&args).current_dir(&cwd);
     #[cfg(windows)]
@@ -513,6 +607,9 @@ async fn launch_instance(
             .lock()
             .map_err(|_| "State lock failed".to_string())?;
         running.insert(id.clone(), child);
+    }
+    if let Ok(mut started) = state.started_at.lock() {
+        started.insert(id.clone(), now_ms());
     }
 
     emit(
@@ -556,6 +653,25 @@ async fn launch_instance(
             }
         };
         if let Some(code) = exit_code {
+            // Add the session length to the instance playtime.
+            {
+                let state = app_handle.state::<AppState>();
+                let started = state
+                    .started_at
+                    .lock()
+                    .ok()
+                    .and_then(|mut m| m.remove(&watch_id));
+                if let Some(start) = started {
+                    let secs = now_ms().saturating_sub(start) / 1000;
+                    if let Ok(mut list) = state.instances.lock() {
+                        if let Some(i) = list.iter_mut().find(|i| i.id == watch_id) {
+                            i.playtime_sec = i.playtime_sec.saturating_add(secs);
+                            i.last_played = Some(now_ms());
+                        }
+                        save_json(&state.data_dir.join("instances.json"), &*list);
+                    }
+                }
+            }
             emit(
                 &app_handle,
                 JobEvent {
@@ -574,6 +690,180 @@ async fn launch_instance(
     });
 
     Ok(())
+}
+
+/* ------------------------------------------------------------------ */
+/* Commands: instance overview + folder                                */
+/* ------------------------------------------------------------------ */
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldInfo {
+    pub name: String,
+    pub folder: String,
+    pub size_bytes: u64,
+    pub modified: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceOverview {
+    pub root: String,
+    pub worlds: Vec<WorldInfo>,
+    pub mods: usize,
+    pub resourcepacks: usize,
+    pub shaderpacks: usize,
+    pub screenshots: usize,
+    pub size_bytes: u64,
+}
+
+fn dir_size(path: &Path, budget: &mut usize) -> u64 {
+    if *budget == 0 {
+        return 0;
+    }
+    *budget -= 1;
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return 0;
+    };
+    if meta.is_file() {
+        return meta.len();
+    }
+    if !meta.is_dir() {
+        return 0;
+    }
+    let mut total = 0u64;
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            if *budget == 0 {
+                break;
+            }
+            let child = entry.path();
+            if let Ok(m) = fs::symlink_metadata(&child) {
+                if m.is_dir() {
+                    total = total.saturating_add(dir_size(&child, budget));
+                } else {
+                    *budget = budget.saturating_sub(1);
+                    total = total.saturating_add(m.len());
+                }
+            }
+        }
+    }
+    total
+}
+
+fn count_files(dir: &Path) -> usize {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().to_string();
+                    !n.starts_with('.') && !n.ends_with(".disabled") && !n.ends_with(".part")
+                })
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+fn file_mtime(path: &Path) -> u64 {
+    fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+#[tauri::command]
+async fn get_instance_overview(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<InstanceOverview, String> {
+    let root = instances_root(&state).join(&id);
+    let root_str = root.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut worlds: Vec<WorldInfo> = Vec::new();
+        if let Ok(entries) = fs::read_dir(root.join("saves")) {
+            for entry in entries.filter_map(|e| e.ok()) {
+                let dir = entry.path();
+                if !dir.is_dir() || !dir.join("level.dat").exists() {
+                    continue;
+                }
+                let folder = entry.file_name().to_string_lossy().to_string();
+                let mut budget = 20_000usize;
+                let size_bytes = dir_size(&dir, &mut budget);
+                worlds.push(WorldInfo {
+                    name: folder.clone(),
+                    folder,
+                    size_bytes,
+                    modified: file_mtime(&dir.join("level.dat")),
+                });
+            }
+        }
+        worlds.sort_by(|a, b| b.modified.cmp(&a.modified));
+        worlds.truncate(12);
+
+        let mut budget = 60_000usize;
+        let size_bytes = if root.exists() {
+            dir_size(&root, &mut budget)
+        } else {
+            0
+        };
+
+        InstanceOverview {
+            root: root_str,
+            worlds,
+            mods: count_files(&root.join("mods")),
+            resourcepacks: count_files(&root.join("resourcepacks")),
+            shaderpacks: count_files(&root.join("shaderpacks")),
+            screenshots: count_files(&root.join("screenshots")),
+            size_bytes,
+        }
+    })
+    .await
+    .map_err(|e| format!("Overview failed: {e}"))
+}
+
+#[tauri::command]
+fn open_instance_folder(
+    state: State<'_, AppState>,
+    id: String,
+    sub: Option<String>,
+) -> Result<(), String> {
+    let root = instances_root(&state).join(&id);
+    let sub = sub.unwrap_or_default();
+    let allowed = ["", "mods", "saves", "resourcepacks", "shaderpacks", "screenshots"];
+    if !allowed.contains(&sub.as_str()) {
+        return Err("Unknown folder".to_string());
+    }
+    let target = if sub.is_empty() {
+        root.clone()
+    } else {
+        root.join(&sub)
+    };
+    let _ = fs::create_dir_all(&target);
+    let target = if target.exists() { target } else { root };
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("explorer");
+        c.arg(&target);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg(&target);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(&target);
+        c
+    };
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not open the folder: {e}"))
 }
 
 /* ------------------------------------------------------------------ */
@@ -597,6 +887,8 @@ pub fn run() {
                 settings: Mutex::new(settings),
                 profile: Mutex::new(profile),
                 running: Mutex::new(HashMap::new()),
+                installs: Mutex::new(HashMap::new()),
+                started_at: Mutex::new(HashMap::new()),
             });
             Ok(())
         })
@@ -610,7 +902,15 @@ pub fn run() {
             get_profile,
             save_profile,
             install_instance,
-            launch_instance
+            cancel_install,
+            launch_instance,
+            get_instance_overview,
+            open_instance_folder,
+            content::list_content,
+            content::toggle_content,
+            content::delete_content,
+            content::install_content,
+            wardrobe::save_wardrobe
         ])
         .run(tauri::generate_context!())
         .expect("error while running Justice Launcher");

@@ -51,3 +51,31 @@ export function hexToRgb(hex: string): string {
     16,
   )}`;
 }
+
+/** 1536 -> "1.5 KB", 4320000 -> "4.1 MB", 2400000000 -> "2.2 GB". */
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes < 0) return '0 MB';
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.max(1, Math.round(kb))} KB`;
+  const mb = kb / 1024;
+  if (mb < 10) return `${mb.toFixed(1)} MB`;
+  if (mb < 1024) return `${Math.round(mb)} MB`;
+  const gb = mb / 1024;
+  return `${gb.toFixed(gb < 10 ? 1 : 0)} GB`;
+}
+
+export function formatCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
+  return String(n);
+}
+
+/** 0 -> "0m", 5400 -> "1h 30m". */
+export function formatPlaytime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec || 0));
+  if (s < 60) return '0m';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
+}

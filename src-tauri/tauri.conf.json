@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Justice Client",
+        "title": "Justice Launcher",
         "width": 1180,
         "height": 780,
         "minWidth": 940,
@@ -31,6 +31,7 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.png"],
+    "resources": ["resources/wardrobe/*"],
     "windows": {
       "webviewInstallMode": {
         "type": "offlineInstaller",

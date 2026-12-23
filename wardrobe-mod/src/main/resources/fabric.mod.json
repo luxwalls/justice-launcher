@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "justice-wardrobe",
+  "version": "1.0.0",
+  "name": "Justice Wardrobe",
+  "description": "Shows the cape and skin chosen in Justice Launcher. Works offline, also in singleplayer worlds.",
+  "authors": ["Justice Launcher"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["org.justice.wardrobe.JusticeWardrobe"]
+  },
+  "mixins": [
+    {
+      "config": "justice-wardrobe.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "*"
+  }
+}

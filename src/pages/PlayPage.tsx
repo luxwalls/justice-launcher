@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Aurora } from '../components/Aurora';
 import { Icon } from '../components/Icons';
+import { InstanceDash } from '../components/InstanceDash';
 import { loaderLabel, ramGb, timeAgo } from '../lib/format';
-import type { Instance } from '../lib/types';
+import type { Instance, InstanceOverview, Profile } from '../lib/types';
 
 export interface JobState {
   instanceId: string | null;
@@ -18,13 +19,20 @@ interface Props {
   instances: Instance[];
   selected: Instance | null;
   job: JobState;
+  profile: Profile;
+  overview: InstanceOverview | null;
+  overviewLoading: boolean;
   onSelect: (id: string) => void;
   onNew: () => void;
   onInstall: (inst: Instance) => void;
   onLaunch: (inst: Instance) => void;
   onDelete: (inst: Instance) => void;
+  onCancel: () => void;
   onOpenSkins: () => void;
   onOpenSettings: () => void;
+  onOpenMods: () => void;
+  onOpenFolder: (sub?: string) => void;
+  onRefreshOverview: () => void;
   onGoInstances: () => void;
 }
 
@@ -48,13 +56,20 @@ export function PlayPage({
   instances,
   selected,
   job,
+  profile,
+  overview,
+  overviewLoading,
   onSelect,
   onNew,
   onInstall,
   onLaunch,
   onDelete,
+  onCancel,
   onOpenSkins,
   onOpenSettings,
+  onOpenMods,
+  onOpenFolder,
+  onRefreshOverview,
   onGoInstances,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -78,6 +93,7 @@ export function PlayPage({
   const busyOn = (id: string) =>
     job.instanceId === id && (job.mode === 'installing' || job.mode === 'launching');
   const runningOn = (id: string) => job.instanceId === id && job.mode === 'running';
+  const installingOn = (id: string) => job.instanceId === id && job.mode === 'installing';
 
   const primary = (inst: Instance) => {
     if (busyOn(inst.id)) return null;
@@ -107,36 +123,47 @@ export function PlayPage({
               {!selected.installed && !busyOn(selected.id) && (
                 <span className="jc-hero-note">Not installed yet. Setup takes a few minutes.</span>
               )}
-              {primary(selected) ? (
-                <button
-                  className="jc-playbtn"
-                  onClick={primary(selected) ?? undefined}
-                  disabled={!primary(selected)}
-                >
-                  <Icon
-                    name={selected.installed ? 'play' : 'download'}
-                    size={18}
-                    strokeWidth={selected.installed ? 0 : 2}
-                  />
-                  {selected.installed ? 'Play' : 'Install'}
-                </button>
-              ) : runningOn(selected.id) ? (
-                <button className="jc-playbtn running" disabled>
-                  <span className="spinner" />
-                  Running
-                </button>
-              ) : (
-                <button className="jc-playbtn installing" disabled>
-                  <span className="spinner" />
-                  {job.mode === 'launching'
-                    ? 'Launching…'
-                    : job.progress < 100
-                      ? `Installing ${job.progress}%`
-                      : 'Finishing…'}
-                </button>
-              )}
+              <div className="jc-hero-cta">
+                {primary(selected) ? (
+                  <button
+                    className="jc-playbtn"
+                    onClick={primary(selected) ?? undefined}
+                    disabled={!primary(selected)}
+                  >
+                    <Icon
+                      name={selected.installed ? 'play' : 'download'}
+                      size={18}
+                      strokeWidth={selected.installed ? 0 : 2}
+                    />
+                    {selected.installed ? 'Play' : 'Install'}
+                  </button>
+                ) : runningOn(selected.id) ? (
+                  <button className="jc-playbtn running" disabled>
+                    <span className="spinner" />
+                    Running
+                  </button>
+                ) : (
+                  <button className="jc-playbtn installing" disabled>
+                    <span className="spinner" />
+                    {job.mode === 'launching'
+                      ? 'Launching…'
+                      : job.progress < 100
+                        ? `Installing ${job.progress}%`
+                        : 'Finishing…'}
+                  </button>
+                )}
+                {installingOn(selected.id) && (
+                  <button className="jc-cancelbtn" onClick={onCancel} title="Stop the download">
+                    <Icon name="stop" size={13} strokeWidth={0} />
+                    Cancel
+                  </button>
+                )}
+              </div>
 
               <div className="jc-quick">
+                <button onClick={onOpenMods} title="Mods and resource packs">
+                  <Icon name="puzzle" size={17} />
+                </button>
                 <button onClick={onOpenSkins} title="Skins and profile">
                   <Icon name="user" size={17} />
                 </button>
@@ -183,6 +210,19 @@ export function PlayPage({
           <Icon name="play" size={22} />
           <span>Select an instance below to play</span>
         </div>
+      )}
+
+      {selected && (
+        <InstanceDash
+          inst={selected}
+          overview={overview}
+          loading={overviewLoading}
+          profile={profile}
+          onOpenMods={onOpenMods}
+          onOpenSkins={onOpenSkins}
+          onOpenFolder={onOpenFolder}
+          onRefresh={onRefreshOverview}
+        />
       )}
 
       <div className="jc-libhead">

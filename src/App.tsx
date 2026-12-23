@@ -8,31 +8,38 @@ import { SplashScreen } from './components/SplashScreen';
 import { TitleBar } from './components/TitleBar';
 import { TopNav } from './components/TopNav';
 import {
+  cancelInstall,
   createInstance,
   deleteInstance,
+  getInstanceOverview,
   installInstance,
   isTauri,
   launchInstance,
   listInstances,
   loadProfile,
   loadSettings,
+  openInstanceFolder,
   saveProfile,
   saveSettings,
   subscribeJob,
+  syncWardrobe,
   updateInstance,
 } from './lib/api';
-import { hexToRgb, loaderLabel, ramGb, shade } from './lib/format';
+import { loaderLabel, ramGb } from './lib/format';
 import { sfxClick, sfxError, sfxPrimary, sfxSuccess, sfxTab } from './lib/sfx';
+import { applyTheme } from './lib/theme';
 import {
   DEFAULT_PROFILE,
   DEFAULT_SETTINGS,
   type CreateInstanceInput,
   type Instance,
+  type InstanceOverview,
   type Page,
   type Profile,
   type Settings,
 } from './lib/types';
 import { InstancesPage } from './pages/InstancesPage';
+import { ModsPage } from './pages/ModsPage';
 import { PlayPage, type JobState } from './pages/PlayPage';
 import { SkinsPage } from './pages/SkinsPage';
 
@@ -46,18 +53,6 @@ const IDLE_JOB: JobState = {
   log: [],
 };
 
-function applyAccent(hex: string) {
-  const root = document.documentElement.style;
-  const rgb = hexToRgb(hex);
-  root.setProperty('--accent', shade(hex, 0.12));
-  root.setProperty('--accent-rgb', rgb);
-  root.setProperty('--purple', hex);
-  root.setProperty('--purple-hi', shade(hex, 0.3));
-  root.setProperty('--purple-dim', shade(hex, -0.22));
-  root.setProperty('--border', `rgba(${rgb},0.14)`);
-  root.setProperty('--border-hi', `rgba(${rgb},0.32)`);
-}
-
 export default function App() {
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState<Page>('play');
@@ -66,6 +61,9 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [job, setJob] = useState<JobState>(IDLE_JOB);
+  const [overview, setOverview] = useState<InstanceOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewTick, setOverviewTick] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [expandedBar, setExpandedBar] = useState(false);
@@ -106,6 +104,8 @@ export default function App() {
         cls.contains('tn-tab') ||
         cls.contains('accent-dot') ||
         cls.contains('cm-ltab') ||
+        cls.contains('cape-tile') ||
+        cls.contains('theme-chip') ||
         cls.contains('wb')
       ) {
         sfxTab();
@@ -135,6 +135,9 @@ export default function App() {
         setSelectedId(sorted[0]?.id ?? null);
         setSettings({ ...DEFAULT_SETTINGS, ...s });
         setProfile({ ...DEFAULT_PROFILE, ...p });
+        // Make sure the desktop wardrobe files match the saved profile.
+        const merged = { ...DEFAULT_PROFILE, ...p };
+        if (merged.capeId || merged.skinDataUrl) void syncWardrobe(merged);
       } finally {
         if (!cancelled) setReady(true);
       }
@@ -144,10 +147,14 @@ export default function App() {
     };
   }, []);
 
-  /* ---------------- accent ---------------- */
+  /* ---------------- theme ---------------- */
   useEffect(() => {
-    applyAccent(settings.accent || DEFAULT_SETTINGS.accent);
-  }, [settings.accent]);
+    applyTheme(
+      settings.primary || DEFAULT_SETTINGS.primary,
+      settings.accent || DEFAULT_SETTINGS.accent,
+      settings.bg || DEFAULT_SETTINGS.bg,
+    );
+  }, [settings.primary, settings.accent, settings.bg]);
 
   /* ---------------- job events ---------------- */
   const refreshInstances = useCallback(async () => {
@@ -158,6 +165,8 @@ export default function App() {
       /* keep current list */
     }
   }, []);
+
+  const refreshOverview = useCallback(() => setOverviewTick((t) => t + 1), []);
 
   useEffect(
     () =>
@@ -193,6 +202,17 @@ export default function App() {
           });
           sfxSuccess();
           void refreshInstances();
+          refreshOverview();
+        } else if (e.type === 'cancelled') {
+          setJob({
+            ...base,
+            mode: 'idle',
+            label: 'Ready',
+            detail: e.message ?? 'Install cancelled',
+            progress: 0,
+            error: null,
+          });
+          void refreshInstances();
         } else if (e.type === 'error') {
           setJob({
             ...base,
@@ -210,9 +230,10 @@ export default function App() {
             progress: 0,
           });
           void refreshInstances();
+          refreshOverview();
         }
       }),
-    [refreshInstances],
+    [refreshInstances, refreshOverview],
   );
 
   /* ---------------- escape key ---------------- */
@@ -230,6 +251,29 @@ export default function App() {
     () => instances.find((i) => i.id === selectedId) ?? null,
     [instances, selectedId],
   );
+
+  /* ---------------- overview for the selected instance ---------------- */
+  useEffect(() => {
+    if (!selected) {
+      setOverview(null);
+      return;
+    }
+    let cancelled = false;
+    setOverviewLoading(true);
+    getInstanceOverview(selected.id)
+      .then((o) => {
+        if (!cancelled) setOverview(o);
+      })
+      .catch(() => {
+        if (!cancelled) setOverview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setOverviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.id, selected?.installed, overviewTick]);
 
   /* ---------------- actions ---------------- */
   const busy = job.mode === 'installing' || job.mode === 'launching';
@@ -261,6 +305,20 @@ export default function App() {
         label: 'Error',
         error: e instanceof Error ? e.message : String(e),
       }));
+    }
+  };
+
+  const handleCancel = async () => {
+    if (job.mode !== 'installing' || !job.instanceId) return;
+    try {
+      await cancelInstall(job.instanceId);
+      setJob((prev) => ({
+        ...prev,
+        label: 'Cancelling',
+        detail: 'Stopping the download…',
+      }));
+    } catch {
+      /* the install finishes on its own */
     }
   };
 
@@ -312,6 +370,18 @@ export default function App() {
     }
   };
 
+  const handleOpenFolder = async (sub?: string) => {
+    if (!selected) return;
+    try {
+      await openInstanceFolder(selected.id, sub ?? '');
+    } catch (e) {
+      setJob((prev) => ({
+        ...prev,
+        detail: e instanceof Error ? e.message : String(e),
+      }));
+    }
+  };
+
   const patchSettings = (patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
@@ -323,6 +393,7 @@ export default function App() {
   const handleSaveProfile = async (p: Profile) => {
     await saveProfile(p);
     setProfile(p);
+    void syncWardrobe(p);
   };
 
   const handleSelect = (id: string) => setSelectedId(id);
@@ -363,13 +434,20 @@ export default function App() {
             instances={instances}
             selected={selected}
             job={job}
+            profile={profile}
+            overview={overview}
+            overviewLoading={overviewLoading}
             onSelect={handleSelect}
             onNew={() => setShowCreate(true)}
             onInstall={handleInstall}
             onLaunch={handleLaunch}
             onDelete={handleDelete}
+            onCancel={handleCancel}
             onOpenSkins={() => setPage('skins')}
             onOpenSettings={() => setShowSettings(true)}
+            onOpenMods={() => setPage('mods')}
+            onOpenFolder={handleOpenFolder}
+            onRefreshOverview={refreshOverview}
             onGoInstances={() => selected && goInstancesAndSelect(selected.id)}
           />
         ) : page === 'instances' ? (
@@ -386,6 +464,8 @@ export default function App() {
               setPage('play');
             }}
           />
+        ) : page === 'mods' ? (
+          <ModsPage instances={instances} defaultInstanceId={selectedId} />
         ) : (
           <SkinsPage profile={profile} onSave={handleSaveProfile} />
         )}
@@ -415,6 +495,13 @@ export default function App() {
               <div className="prog-fill" style={{ width: `${activeProgress}%` }} />
             </div>
           </div>
+
+          {job.mode === 'installing' && job.instanceId && (
+            <button className="bb-cancel" onClick={handleCancel} title="Stop the download">
+              <Icon name="stop" size={11} strokeWidth={0} />
+              Cancel
+            </button>
+          )}
 
           <span className={`mini-log ${job.error ? 'err' : ''}`} title={miniLog}>
             {miniLog}

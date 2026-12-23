@@ -1,0 +1,46 @@
+// Justice Wardrobe: optional Fabric client mod that shows the cape and skin
+// picked in Justice Launcher. Built by .github/workflows/windows-installer.yml.
+//
+// Build one version:
+//   gradle build -Pmc_version=26.4.1 -Pfabric_version=0.170.1+26.4.1
+// The jar is written to build/libs/justice-wardrobe-<mc_version>.jar.
+
+plugins {
+    id 'fabric-loom' version '1.20.2'
+}
+
+def mcVersion = project.findProperty('mc_version') ?: '26.4.1'
+def fabricApi = project.findProperty('fabric_version') ?: '0.170.1+26.4.1'
+def loaderVersion = project.findProperty('loader_version') ?: '0.20.1'
+
+version = "1.0.0+${mcVersion}"
+group = 'org.justice.wardrobe'
+
+base {
+    archivesName = 'justice-wardrobe'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loaderVersion}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabricApi}"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+}
+
+// Name the jar justice-wardrobe-<mc>.jar so the launcher can pick the right one.
+tasks.named('jar') {
+    archiveVersion = mcVersion
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Page, Profile } from '../lib/types';
+import { findDesign } from '../lib/wardrobe';
 import { Icon, type IconName } from './Icons';
 
 interface TopNavProps {
@@ -13,6 +14,7 @@ interface TopNavProps {
 const TABS: { id: Page; label: string; icon: IconName }[] = [
   { id: 'play', label: 'Play', icon: 'play' },
   { id: 'instances', label: 'Instances', icon: 'layers' },
+  { id: 'mods', label: 'Mods', icon: 'puzzle' },
   { id: 'skins', label: 'Skins', icon: 'user' },
 ];
 
@@ -34,6 +36,7 @@ export function TopNav({ page, onPage, profile, onSettings, onEditProfile }: Top
     ? `https://mc-heads.net/avatar/${encodeURIComponent(profile.name.trim())}/64`
     : '';
   const [faceOk, setFaceOk] = useState(true);
+  const cape = findDesign(profile.capeId);
 
   useEffect(() => setFaceOk(true), [profile.name]);
 
@@ -93,6 +96,10 @@ export function TopNav({ page, onPage, profile, onSettings, onEditProfile }: Top
                 <span className="ap-v">{profile.model === 'slim' ? 'Slim (Alex)' : 'Classic (Steve)'}</span>
               </div>
               <div className="ap-row">
+                <span className="ap-k">Cape</span>
+                <span className="ap-v">{cape ? cape.name : 'None'}</span>
+              </div>
+              <div className="ap-row">
                 <span className="ap-k">Account type</span>
                 <span className="ap-v">Offline profile</span>
               </div>
@@ -104,7 +111,7 @@ export function TopNav({ page, onPage, profile, onSettings, onEditProfile }: Top
                 }}
               >
                 <Icon name="user" size={14} />
-                Edit profile and skin
+                Edit profile, skin and cape
               </button>
             </div>
           )}

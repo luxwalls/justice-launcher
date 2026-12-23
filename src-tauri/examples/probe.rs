@@ -5,11 +5,14 @@
 //!   cargo run --example probe -- --root /tmp/jl-test --mc 1.21.4 --loader fabric \
 //!       --loader-version 0.16.10 --launch 6
 
-use justice_launcher_lib::minecraft::{install_with_progress, prepare_launch};
+use justice_launcher_lib::install::install_with_progress;
+use justice_launcher_lib::minecraft::prepare_launch;
 use justice_launcher_lib::{Instance, Profile, Settings};
 use std::fs::{self, File};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 fn arg(args: &[String], flag: &str) -> Option<String> {
@@ -67,7 +70,7 @@ async fn main() {
     let install_start = Instant::now();
     let mut last_stage = String::new();
     let mut stage_count = 0usize;
-    let result = install_with_progress(&root, &inst, &java, |label, detail, progress| {
+    let result = install_with_progress(&root, &inst, &java, 16, Arc::new(AtomicBool::new(false)), |label, detail, progress| {
         stage_count += 1;
         let line = format!("{progress:.1}% {label}: {detail}");
         if line != last_stage {

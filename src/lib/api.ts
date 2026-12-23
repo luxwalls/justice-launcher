@@ -1,7 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  ContentEvent,
+  ContentFile,
+  ContentKind,
   CreateInstanceInput,
   Instance,
+  InstanceContent,
+  InstanceOverview,
   JobEvent,
   Loader,
   LoaderVersion,
@@ -10,6 +15,7 @@ import type {
   Settings,
 } from './types';
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from './types';
+import { capeUrl } from './wardrobe';
 
 export const isTauri =
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -56,24 +62,55 @@ function write(key: string, value: unknown) {
 /* ------------------------------------------------------------------ */
 
 const listeners = new Set<(e: JobEvent) => void>();
+const contentListeners = new Set<(e: ContentEvent) => void>();
 let tauriListenerReady = false;
+let tauriContentListenerReady = false;
 
 function emit(e: JobEvent) {
   listeners.forEach((cb) => cb(e));
+}
+
+function emitContent(e: ContentEvent) {
+  contentListeners.forEach((cb) => cb(e));
+}
+
+async function listenTauri<E>(
+  name: string,
+  deliver: (payload: E) => void,
+  onFail: () => void,
+) {
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    await listen<E>(name, (ev) => deliver(ev.payload));
+  } catch {
+    onFail();
+  }
 }
 
 export function subscribeJob(cb: (e: JobEvent) => void): () => void {
   listeners.add(cb);
   if (isTauri && !tauriListenerReady) {
     tauriListenerReady = true;
-    import('@tauri-apps/api/event')
-      .then(({ listen }) => listen<JobEvent>('job', (ev) => emit(ev.payload)))
-      .catch(() => {
-        tauriListenerReady = false;
-      });
+    void listenTauri<JobEvent>('job', emit, () => {
+      tauriListenerReady = false;
+    });
   }
   return () => {
     listeners.delete(cb);
+  };
+}
+
+/** Progress events for Modrinth downloads (separate from the install job). */
+export function subscribeContentJob(cb: (e: ContentEvent) => void): () => void {
+  contentListeners.add(cb);
+  if (isTauri && !tauriContentListenerReady) {
+    tauriContentListenerReady = true;
+    void listenTauri<ContentEvent>('content-job', emitContent, () => {
+      tauriContentListenerReady = false;
+    });
+  }
+  return () => {
+    contentListeners.delete(cb);
   };
 }
 
@@ -124,6 +161,11 @@ export async function deleteInstance(id: string): Promise<void> {
   if (isTauri) return invoke<void>('delete_instance', { id });
   const all = readList<Instance>(KEYS.instances).filter((i) => i.id !== id);
   write(KEYS.instances, all);
+  try {
+    localStorage.removeItem(`jl.content.v1.${id}`);
+  } catch {
+    /* ignore */
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -154,6 +196,46 @@ export async function saveProfile(profile: Profile): Promise<void> {
     return;
   }
   write(KEYS.profile, profile);
+}
+
+/* ------------------------------------------------------------------ */
+/* Wardrobe (skin + cape files for the in-game wardrobe mod)           */
+/* ------------------------------------------------------------------ */
+
+function stripDataUrl(value: string): string {
+  const idx = value.indexOf('base64,');
+  return idx >= 0 ? value.slice(idx + 7) : value;
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(stripDataUrl(String(reader.result)));
+    reader.onerror = () => reject(new Error('Could not read the image'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Copy the chosen skin and cape into the wardrobe store (desktop app). */
+export async function syncWardrobe(profile: Profile): Promise<void> {
+  if (!isTauri) return;
+  try {
+    let capeB64: string | null = null;
+    if (profile.capeId) {
+      const res = await fetch(capeUrl(profile.capeId));
+      if (res.ok) capeB64 = await blobToBase64(await res.blob());
+    }
+    await invoke('save_wardrobe', {
+      payload: {
+        skinPngB64: profile.skinDataUrl ? stripDataUrl(profile.skinDataUrl) : null,
+        capePngB64: capeB64,
+        slim: profile.model === 'slim',
+        capeId: profile.capeId ?? null,
+      },
+    });
+  } catch {
+    /* the wardrobe sync is optional */
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -288,12 +370,20 @@ export async function getLoaderVersions(
 /* Install + launch                                                    */
 /* ------------------------------------------------------------------ */
 
+const demoCancelled = new Set<string>();
+
 export async function installInstance(inst: Instance): Promise<void> {
   if (isTauri) {
     await invoke('install_instance', { id: inst.id });
     return;
   }
   await demoInstall(inst);
+}
+
+export async function cancelInstall(id: string): Promise<boolean> {
+  if (isTauri) return invoke<boolean>('cancel_install', { id });
+  demoCancelled.add(id);
+  return true;
 }
 
 export async function launchInstance(inst: Instance): Promise<void> {
@@ -307,9 +397,12 @@ export async function launchInstance(inst: Instance): Promise<void> {
 /** Browser preview mode: walks through the real stages with real counts. */
 async function demoInstall(inst: Instance) {
   const id = inst.id;
+  demoCancelled.delete(id);
   const stage = async (label: string, progress: number, detail: string) => {
+    if (demoCancelled.has(id)) throw new Error('__cancelled__');
     emit({ instanceId: id, type: 'stage', label, progress, detail });
     await wait(260);
+    if (demoCancelled.has(id)) throw new Error('__cancelled__');
   };
   const fail = (message: string) => emit({ instanceId: id, type: 'error', message });
 
@@ -354,6 +447,14 @@ async function demoInstall(inst: Instance) {
     const updated = await updateInstance(id, { installed: true });
     emit({ instanceId: id, type: 'done', message: `${updated.name} is ready.`, progress: 100 });
   } catch (err) {
+    if (err instanceof Error && err.message === '__cancelled__') {
+      emit({
+        instanceId: id,
+        type: 'cancelled',
+        message: 'Install cancelled. Downloaded files are kept for next time.',
+      });
+      return;
+    }
     fail(err instanceof Error ? err.message : String(err));
   }
 }
@@ -371,4 +472,127 @@ async function demoLaunch(inst: Instance) {
     message:
       'The browser preview cannot start Minecraft. Run the Tauri desktop app (npm run tauri dev) to launch the game with your local Java.',
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Instance overview (worlds, counts, size)                            */
+/* ------------------------------------------------------------------ */
+
+const EMPTY_CONTENT: InstanceContent = { mods: [], resourcepacks: [], shaderpacks: [] };
+
+export async function getInstanceOverview(id: string): Promise<InstanceOverview> {
+  if (isTauri) return invoke<InstanceOverview>('get_instance_overview', { id });
+  const content = await listContent(id);
+  return {
+    root: 'Browser preview mode',
+    worlds: [],
+    mods: content.mods.length,
+    resourcepacks: content.resourcepacks.length,
+    shaderpacks: content.shaderpacks.length,
+    screenshots: 0,
+    sizeBytes: 0,
+  };
+}
+
+export async function openInstanceFolder(id: string, sub = ''): Promise<void> {
+  if (isTauri) {
+    await invoke('open_instance_folder', { id, sub: sub || null });
+    return;
+  }
+  throw new Error('Folder opening works in the desktop app only.');
+}
+
+/* ------------------------------------------------------------------ */
+/* Instance content (Mods page)                                        */
+/* ------------------------------------------------------------------ */
+
+const contentKey = (id: string) => `jl.content.v1.${id}`;
+
+function demoContent(id: string): InstanceContent {
+  try {
+    const raw = localStorage.getItem(contentKey(id));
+    if (!raw) return { mods: [], resourcepacks: [], shaderpacks: [] };
+    return { ...EMPTY_CONTENT, ...(JSON.parse(raw) as Partial<InstanceContent>) };
+  } catch {
+    return { mods: [], resourcepacks: [], shaderpacks: [] };
+  }
+}
+
+export async function listContent(id: string): Promise<InstanceContent> {
+  if (isTauri) return invoke<InstanceContent>('list_content', { id });
+  return demoContent(id);
+}
+
+export async function toggleContent(
+  id: string,
+  kind: ContentKind,
+  name: string,
+  enabled: boolean,
+): Promise<void> {
+  if (isTauri) {
+    await invoke('toggle_content', { id, kind, name, enabled });
+    return;
+  }
+  const content = demoContent(id);
+  content[kind] = content[kind].map((f) =>
+    f.name === name ? { ...f, enabled } : f,
+  );
+  write(contentKey(id), content);
+}
+
+export async function deleteContent(
+  id: string,
+  kind: ContentKind,
+  name: string,
+): Promise<void> {
+  if (isTauri) {
+    await invoke('delete_content', { id, kind, name });
+    return;
+  }
+  const content = demoContent(id);
+  content[kind] = content[kind].filter((f) => f.name !== name);
+  write(contentKey(id), content);
+}
+
+export interface ContentInstallFile {
+  url: string;
+  filename: string;
+  sha1?: string | null;
+  size?: number;
+}
+
+/** Download one Modrinth file into the instance folder (mods/resourcepacks/shaderpacks). */
+export async function installContent(
+  instanceId: string,
+  kind: ContentKind,
+  file: ContentInstallFile,
+): Promise<void> {
+  if (isTauri) {
+    await invoke('install_content', {
+      id: instanceId,
+      url: file.url,
+      kind,
+      filename: file.filename,
+      sha1: file.sha1 ?? null,
+    });
+    return;
+  }
+  // Browser preview: fake the download so the page can be tested.
+  emitContent({ instanceId, kind, name: file.filename, phase: 'start' });
+  await wait(700);
+  const content = demoContent(instanceId);
+  const existing = content[kind].some((f) => f.name === file.filename);
+  if (!existing) {
+    const next: ContentFile = {
+      name: file.filename,
+      enabled: true,
+      size: file.size ?? 0,
+      kind,
+    };
+    content[kind] = [...content[kind], next].sort((a, b) =>
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+    );
+    write(contentKey(instanceId), content);
+  }
+  emitContent({ instanceId, kind, name: file.filename, phase: 'done' });
 }
