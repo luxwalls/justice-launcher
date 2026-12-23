@@ -1,4 +1,4 @@
-3ff9bb3013b77317cc1c4b17616d5d5739a566bc0459c4c3ae7444dfdd7f0e43  Justice-Launcher-Setup-0.1.0-x64.exe
-e14df40f27a7e6156a4fc95459f723755ed3dbcd1e677bcd68e4b39fa3dd9f96  Justice-Launcher-0.1.0-windows-x64-portable.zip
-c0fa6f4a68172f623a109efbac9f7818e797312d430f9b6a24f7f94a1a22549c  Justice-Launcher-0.1.0-linux-x64.tar.xz
-7f5b260b20c39cd992fcd4862de3f035c57d0fd68cae7ae6a4ab0fa46caeb903  README.txt
+a5bca87e78cb0bb391d3a72342aacbd77ba83a487b479bb2ecc2eae1b5d9dd82  Justice-Launcher-Setup-0.1.0-x64.exe
+e790eb77830c81c9027dd60d7f7b978a58fc344da28c9bd8c5764aca20028849  Justice-Launcher-0.1.0-windows-x64-portable.zip
+797e5989c20fe5f630976e13a89280bbbd014511f926853f27ea028f676bc9b6  Justice-Launcher-0.1.0-linux-x64.tar.xz
+a56cc36b67cf1527c98e2138eff230c5979d748ea2562e04f750fb76f6d39edf  README.txt
