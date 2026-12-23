@@ -10,6 +10,8 @@
 <meta property="og:description" content="Download Justice Launcher for Windows and Linux, and browse curated Fabric, Forge and NeoForge mods powered by Modrinth.">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="preload" href="assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 :root{
   --bg:#070510;
@@ -127,7 +129,7 @@ nav{
 .mobile-drawer{
   position:fixed;top:65px;left:12px;right:12px;z-index:195;
   display:none;flex-direction:column;gap:4px;padding:12px;
-  background:rgba(12,8,23,0.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  background:rgba(12,8,23,0.97);
   border:1px solid var(--stroke-strong);border-radius:14px;
   box-shadow:0 24px 60px rgba(0,0,0,0.8);
 }
@@ -252,7 +254,7 @@ nav{
   color:var(--dim);background:rgba(12,8,23,0.86);
   border:1px solid var(--stroke);border-radius:8px;
   padding:8px 14px;cursor:pointer;white-space:nowrap;flex-shrink:0;
-  transition:all .18s;
+  transition:color .18s,border-color .18s,background-color .18s;
 }
 .chip:hover{color:#f1edfb;border-color:var(--stroke-strong)}
 .chip.on{color:#070510;background:#f1edfb;border-color:#f1edfb}
@@ -382,8 +384,8 @@ section{padding:clamp(48px, 7vw, 92px) clamp(16px, 4vw, 42px);max-width:min(1240
 .mod-card{
   position:relative;background:var(--surface);border:1px solid var(--stroke);border-radius:14px;
   padding:18px;display:flex;flex-direction:column;gap:12px;text-decoration:none;color:var(--txt);
-  transition:transform .2s cubic-bezier(.16,1,.3,1),border-color .2s;
-  opacity:0;transform:translateY(16px);
+  transition:opacity .28s ease,transform .28s cubic-bezier(.16,1,.3,1),border-color .2s;
+  opacity:0;transform:translateY(12px);
 }
 .mod-card.in{opacity:1;transform:none}
 .mod-card:hover{transform:translateY(-3px);border-color:rgba(196,160,255,0.22)}
@@ -435,7 +437,7 @@ footer b{color:#f1edfb;font-weight:600}
 footer a{color:#c9bff0;text-decoration:none}
 footer a:hover{text-decoration:underline}
 
-.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease,transform .65s cubic-bezier(.16,1,.3,1)}
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .45s ease,transform .45s cubic-bezier(.16,1,.3,1)}
 .reveal.in{opacity:1;transform:none}
 
 /* ===== FLOATING DOWNLOAD TEASER -> PIXEL MOON FAB ===== */
@@ -676,7 +678,7 @@ footer a:hover{text-decoration:underline}
 <section id="library">
   <div class="sec-head">
     <h2>Curated Library</h2>
-    <p>Five categories × up to 100 mods each — hand-picked Justice picks first, filled out live with Modrinth's most-downloaded releases.</p>
+    <p>Five categories × up to 60 mods each — hand-picked Justice picks first, filled out live with Modrinth's most-downloaded releases.</p>
     <div class="sec-meta">Synced live from Modrinth · Authors always credited</div>
     <div class="chips" id="catChips"></div>
     <div class="lib-count" id="libCount"></div>
@@ -1106,7 +1108,7 @@ document.addEventListener('click', e => {
 });
 
 /* ===== CURATED LIBRARY + LIVE MODRINTH SYNC ===== */
-const PER_CAT = 100;
+const PER_CAT = 60;
 const SITE_CATS = {
   fun:       ['magic','food','mobs','social'],
   tech:      ['technology','equipment','economy','transportation'],
@@ -1146,17 +1148,11 @@ async function fetchLiveCat(cat){
   if (state.loader) f.push(["categories:" + state.loader]);
   f.push(SITE_CATS[cat].map(c => "categories:" + c));
   const enc = encodeURIComponent(JSON.stringify(f));
-  const pages = Math.ceil(PER_CAT / 100);
-  const hits = [];
-  for (let p = 0; p < pages; p++){
-    const url = API + '/search?limit=100&offset=' + (p * 100) + '&index=downloads&facets=' + enc;
-    const batch = await fetch(url)
-      .then(r => r.ok ? r.json() : { hits: [] })
-      .then(d => d.hits || [])
-      .catch(() => []);
-    hits.push(...batch);
-    if (batch.length < 100) break;
-  }
+  const url = API + '/search?limit=' + PER_CAT + '&index=downloads&facets=' + enc;
+  const hits = await fetch(url)
+    .then(r => r.ok ? r.json() : { hits: [] })
+    .then(d => d.hits || [])
+    .catch(() => []);
   const mapped = hits.slice(0, PER_CAT).map(h => mapHit(h, cat));
   liveCache[key] = mapped;
   return mapped;
@@ -1166,9 +1162,9 @@ function hay(m){
 }
 let libToken = 0, libRender = [], libShown = 0;
 const LIB_PAGE = 24;
-function libCard(m, i){
+function libCard(m){
   const meta = [m.sc, m.loader, m.mc ? 'MC ' + m.mc : ''].filter(Boolean).map(esc).join(' · ');
-  return '<div class="mod-card" style="transition-delay:' + Math.min(i*30,180) + 'ms">' +
+  return '<div class="mod-card">' +
     '<div class="mod-top">' +
       '<img class="mod-icon" src="' + esc(m.icon) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">' +
       '<div style="min-width:0;flex:1"><div class="mod-name">' + esc(m.name) + '</div><div class="mod-by">by <b>' + esc(m.author) + '</b> · ' + esc(m.license) + '</div></div>' +
@@ -1205,11 +1201,15 @@ async function getAllEntries(){
 function renderLibPage(){
   const slice = libRender.slice(libShown, libShown + LIB_PAGE);
   libShown += slice.length;
-  slice.forEach((m, i) => libGrid.insertAdjacentHTML('beforeend', libCard(m, i)));
-  requestAnimationFrame(() => { [...libGrid.children].forEach(el => el.classList.add('in')); });
+  const start = libGrid.children.length;
+  libGrid.insertAdjacentHTML('beforeend', slice.map(m => libCard(m)).join(''));
+  requestAnimationFrame(() => {
+    for (let i = start; i < libGrid.children.length; i++) libGrid.children[i].classList.add('in');
+  });
   $('libMore').style.display = libShown < libRender.length ? 'block' : 'none';
 }
 async function renderLibrary(){
+  libStarted = true;
   const tok = ++libToken;
   libMsg.style.display = 'none';
   $('libMore').style.display = 'none';
@@ -1281,7 +1281,14 @@ libGrid.addEventListener('click', e => {
 });
 
 const MANIFESTS = ['mods.json','fun.json','tech.json','adventure.json','utility.json'];
-Promise.all(MANIFESTS.map(f => fetch(f + '?t=' + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])))
+let libStarted = false, libWanted = false, manifestsDone = false;
+function maybeStartLibrary(){
+  if (!libWanted || !manifestsDone) return;
+  if (!$('catChips').children.length) buildCatChips();
+  if (libStarted) return;
+  renderLibrary();
+}
+Promise.all(MANIFESTS.map(f => fetch(f).then(r => r.ok ? r.json() : []).catch(() => [])))
   .then(lists => {
     const seen = new Set();
     LIB_BASE = [].concat(...lists).filter(m => {
@@ -1292,7 +1299,7 @@ Promise.all(MANIFESTS.map(f => fetch(f + '?t=' + Date.now()).then(r => r.ok ? r.
       return true;
     });
   })
-  .finally(() => { buildCatChips(); renderLibrary(); });
+  .finally(() => { manifestsDone = true; maybeStartLibrary(); });
 
 const mState = { offset:0, limit:12, total:0, hits:[], loading:false };
 const grid = $('modsGrid'), msg = $('gridMsg'), loadMore = $('loadMore');
@@ -1302,11 +1309,11 @@ function facets(loader){
   return encodeURIComponent(JSON.stringify(f));
 }
 function skeletons(){ grid.innerHTML=''; for(let i=0;i<8;i++) grid.insertAdjacentHTML('beforeend','<div class="skel"></div>'); }
-function cardHTML(h, i){
+function cardHTML(h){
   const loaders = (h.display_categories||[]).filter(c => LOADERS.includes(c));
   const ver = h.versions && h.versions.length ? h.versions[h.versions.length-1] : '—';
   const meta = [...loaders, 'MC ' + ver].map(esc).join(' · ');
-  return '<a class="mod-card" style="transition-delay:' + Math.min(i*30,240) + 'ms" href="https://modrinth.com/project/' + esc(h.slug) + '" target="_blank" rel="noopener">' +
+  return '<a class="mod-card" href="https://modrinth.com/project/' + esc(h.slug) + '" target="_blank" rel="noopener">' +
     '<div class="mod-top">' +
       '<img class="mod-icon" src="' + esc(h.icon_url||'') + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">' +
       '<div style="min-width:0;flex:1"><div class="mod-name">' + esc(h.title) + '</div><div class="mod-by">by <b>' + esc(h.author) + '</b></div></div>' +
@@ -1331,8 +1338,11 @@ async function fetchMods(append){
     if (!append) grid.innerHTML = '';
     mState.total = data.total_hits;
     mState.hits = append ? mState.hits.concat(data.hits) : data.hits;
-    data.hits.forEach((h, i) => grid.insertAdjacentHTML('beforeend', cardHTML(h, i)));
-    requestAnimationFrame(() => [...grid.children].forEach(el => el.classList.add('in')));
+    const start = grid.children.length;
+    grid.insertAdjacentHTML('beforeend', data.hits.map(h => cardHTML(h)).join(''));
+    requestAnimationFrame(() => {
+      for (let i = start; i < grid.children.length; i++) grid.children[i].classList.add('in');
+    });
     $('statMods').textContent = fmt(mState.total);
     $('statAuthors').textContent = new Set(mState.hits.map(h => h.author)).size;
     loadMore.style.display = mState.hits.length < mState.total ? 'block' : 'none';
@@ -1370,9 +1380,22 @@ $('logo').addEventListener('click', () => {
   clicks++; clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 900);
   if (clicks >= 3) { clicks = 0; const g = $('creeperGlitch'); g.classList.add('on'); setTimeout(() => g.classList.remove('on'), 950); }
 });
-const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) en.target.classList.add('in'); }), { threshold:.12, rootMargin:'200px' });
+const io = new IntersectionObserver(es => es.forEach(en => {
+  if (!en.isIntersecting) return;
+  en.target.classList.add('in');
+  io.unobserve(en.target);
+}), { threshold:.12, rootMargin:'200px' });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-fetchMods(false);
+
+/* Load the Modrinth lists only when the user scrolls near them. */
+const lazyIO = new IntersectionObserver(es => es.forEach(en => {
+  if (!en.isIntersecting) return;
+  lazyIO.unobserve(en.target);
+  if (en.target === $('library')) { libWanted = true; maybeStartLibrary(); }
+  else if (en.target === $('mods')) fetchMods(false);
+}), { rootMargin:'700px 0px' });
+lazyIO.observe($('library'));
+lazyIO.observe($('mods'));
 </script>
 </body>
 </html>

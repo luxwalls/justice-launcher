@@ -72,26 +72,28 @@ body {
     radial-gradient(120% 80% at 50% 100%, rgba(88, 40, 160, 0.38) 0%, transparent 60%),
     linear-gradient(180deg, #06040e 0%, #0d0820 42%, #1a0f36 72%, #08050f 100%);
 }
+/* Soft bars use a gradient mask instead of blur(): no filter repaint while scrolling. */
 #justiceBg .jb {
   position: absolute;
   top: -18%;
   height: 82%;
-  filter: blur(34px);
-  opacity: 0.7;
+  opacity: 0.62;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%);
   will-change: transform;
 }
 #justiceBg .jb1 {
-  left: 10%; width: 34%; transform: skewX(-14deg);
+  left: 3%; width: 46%; transform: skewX(-14deg);
   background: linear-gradient(180deg, transparent 0%, rgba(139, 92, 246, 0.55) 30%, rgba(192, 160, 255, 0.3) 62%, transparent 100%);
   animation: jbDrift 11s ease-in-out infinite alternate;
 }
 #justiceBg .jb2 {
-  left: 54%; width: 26%; transform: skewX(-10deg);
+  left: 49%; width: 38%; transform: skewX(-10deg);
   background: linear-gradient(180deg, transparent 0%, rgba(192, 100, 255, 0.5) 26%, rgba(232, 160, 255, 0.26) 58%, transparent 100%);
   animation: jbDrift 14s ease-in-out infinite alternate-reverse;
 }
 #justiceBg .jb3 {
-  left: 36%; width: 16%; opacity: 0.55;
+  left: 32%; width: 24%; opacity: 0.5;
   background: linear-gradient(180deg, transparent 0%, rgba(96, 165, 250, 0.42) 30%, rgba(168, 85, 247, 0.28) 65%, transparent 100%);
   animation: jbDrift 9s ease-in-out infinite alternate;
 }
@@ -142,10 +144,9 @@ body {
 .ambient-art img { display: none; }
 
 /* ===== GLASS CHROME ===== */
+/* No backdrop-filter: it forces a full-width blur repaint on every scroll frame. */
 nav, .topbar {
-  background: rgba(8, 5, 18, 0.78) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(8, 5, 18, 0.94) !important;
   border-bottom-color: var(--stroke) !important;
 }
 .mobile-drawer { background: rgba(12, 8, 23, 0.96) !important; }
@@ -157,11 +158,11 @@ nav, .topbar {
 }
 .arrival-shell::before {
   background: conic-gradient(from 0deg, transparent 0deg, rgba(201, 170, 255, 0.5) 48deg, transparent 110deg, transparent 220deg, rgba(139, 92, 246, 0.36) 270deg, transparent 330deg) !important;
+  animation: none !important;
 }
+.arrival-emblem { animation: none !important; }
 .search-wrap, .mod-card, .loader-card, .step, .cta-inner, .ip-box, .guest-box {
-  background: rgba(18, 12, 32, 0.72) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(18, 12, 32, 0.86) !important;
 }
 .mod-card:hover {
   border-color: rgba(201, 170, 255, 0.42) !important;
@@ -220,23 +221,16 @@ nav, .topbar {
 .btn:hover { background: linear-gradient(100deg, #9c6fff, #8b5cf6) !important; filter: brightness(1.04); }
 .btn::after { background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%) !important; }
 .btn-secondary {
-  background: rgba(18, 12, 32, 0.72) !important;
+  background: rgba(18, 12, 32, 0.92) !important;
   border: 1px solid var(--stroke-strong) !important;
   color: var(--txt) !important;
-  backdrop-filter: blur(8px);
 }
 .btn-secondary:hover {
   border-color: rgba(201, 170, 255, 0.55) !important;
   background: rgba(28, 19, 48, 0.88) !important;
   box-shadow: 0 0 22px rgba(124, 58, 237, 0.3);
 }
-.hero-actions .btn, .arrival-actions .btn, .cta-inner .btn, .install-actions .btn {
-  animation: jcBreathe 3.6s ease-in-out infinite;
-}
-@keyframes jcBreathe {
-  0%, 100% { box-shadow: 0 10px 28px rgba(124, 58, 237, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-  50% { box-shadow: 0 12px 38px rgba(139, 92, 246, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.34); }
-}
+/* Static button glow (a box-shadow animation repaints the button every frame). */
 .top-cta, .ip-box button, .guest-box button, #oreMenu a.om-main, .ad-cta-primary {
   background: linear-gradient(100deg, #8b5cf6, #7c3aed) !important;
   color: #fff !important;
@@ -319,6 +313,5 @@ nav, .topbar {
 
 @media (prefers-reduced-motion: reduce) {
   #justiceBg .jb { animation: none !important; }
-  .hero-actions .btn, .arrival-actions .btn, .cta-inner .btn, .install-actions .btn { animation: none !important; }
   #justiceBg canvas { display: none; }
 }
