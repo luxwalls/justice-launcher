@@ -1,0 +1,20 @@
+{
+  "name": "justice-launcher-website",
+  "version": "0.1.0",
+  "description": "Justice Launcher — download hub, install guide, and curated Minecraft mod library in the Justice Client theme.",
+  "private": true,
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "eslint": "^9.14.0",
+    "prettier": "^3.4.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

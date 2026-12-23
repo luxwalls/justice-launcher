@@ -1,0 +1,324 @@
+/* ================================================================== */
+/*  Justice Launcher — Justice Client theme layer                      */
+/*  Dark violet glass, Space Grotesk, aurora night-sky backdrop        */
+/* ================================================================== */
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/space-grotesk-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('fonts/space-grotesk-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/space-grotesk-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/jetbrains-mono-latin.woff2') format('woff2');
+}
+
+:root {
+  --bg: #070510;
+  --surface: #120c20;
+  --surface-alt: #0c0817;
+  --glass: rgba(12, 8, 23, 0.78);
+  --stroke: rgba(196, 160, 255, 0.12);
+  --stroke-strong: rgba(196, 160, 255, 0.28);
+  --txt: #f1edfb;
+  --dim: #a99fc4;
+  --muted: #726788;
+  --accent: #8b5cf6;
+  --accent-soft: rgba(139, 92, 246, 0.14);
+  --glow-s: 0 0 14px rgba(201, 170, 255, 0.28), 0 0 34px rgba(124, 58, 237, 0.22);
+  --glow-l: 0 0 26px rgba(201, 170, 255, 0.34), 0 0 70px rgba(124, 58, 237, 0.3);
+  --btn-glow: 0 10px 28px rgba(124, 58, 237, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --danger: #f87171;
+}
+
+html { background: #070510; }
+body {
+  background: transparent !important;
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgba(124, 58, 237, 0.5); color: #fff; }
+::-webkit-scrollbar-track { background: #070510; }
+::-webkit-scrollbar-thumb { background: #2a1f45; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #3d2d66; }
+
+/* ===== AURORA + PARTICLES BACKDROP ===== */
+#justiceBg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 100%, rgba(88, 40, 160, 0.38) 0%, transparent 60%),
+    linear-gradient(180deg, #06040e 0%, #0d0820 42%, #1a0f36 72%, #08050f 100%);
+}
+#justiceBg .jb {
+  position: absolute;
+  top: -18%;
+  height: 82%;
+  filter: blur(34px);
+  opacity: 0.7;
+  will-change: transform;
+}
+#justiceBg .jb1 {
+  left: 10%; width: 34%; transform: skewX(-14deg);
+  background: linear-gradient(180deg, transparent 0%, rgba(139, 92, 246, 0.55) 30%, rgba(192, 160, 255, 0.3) 62%, transparent 100%);
+  animation: jbDrift 11s ease-in-out infinite alternate;
+}
+#justiceBg .jb2 {
+  left: 54%; width: 26%; transform: skewX(-10deg);
+  background: linear-gradient(180deg, transparent 0%, rgba(192, 100, 255, 0.5) 26%, rgba(232, 160, 255, 0.26) 58%, transparent 100%);
+  animation: jbDrift 14s ease-in-out infinite alternate-reverse;
+}
+#justiceBg .jb3 {
+  left: 36%; width: 16%; opacity: 0.55;
+  background: linear-gradient(180deg, transparent 0%, rgba(96, 165, 250, 0.42) 30%, rgba(168, 85, 247, 0.28) 65%, transparent 100%);
+  animation: jbDrift 9s ease-in-out infinite alternate;
+}
+#justiceBg .jglow {
+  position: absolute; left: 0; right: 0; bottom: 14%; height: 42%;
+  background: radial-gradient(60% 100% at 50% 100%, rgba(190, 130, 255, 0.26), transparent 70%);
+}
+#justiceBg .jstars {
+  position: absolute; inset: 0; opacity: 0.75;
+  background-image:
+    radial-gradient(1.2px 1.2px at 8% 12%, #fff, transparent),
+    radial-gradient(1px 1px at 18% 26%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.4px 1.4px at 29% 8%, #fff, transparent),
+    radial-gradient(1px 1px at 41% 19%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.2px 1.2px at 52% 6%, #fff, transparent),
+    radial-gradient(1px 1px at 63% 22%, rgba(255, 255, 255, 0.75), transparent),
+    radial-gradient(1.5px 1.5px at 74% 11%, #fff, transparent),
+    radial-gradient(1px 1px at 84% 27%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.3px 1.3px at 92% 9%, #fff, transparent),
+    radial-gradient(1px 1px at 12% 40%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 68% 38%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.2px 1.2px at 47% 32%, rgba(255, 255, 255, 0.6), transparent);
+}
+#justiceBg canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes jbDrift {
+  from { transform: skewX(-13deg) translateX(-18px) scaleY(1); }
+  to { transform: skewX(-9deg) translateX(18px) scaleY(1.06); }
+}
+
+/* ===== TRANSPARENT BACKDROPS SO THE AURORA SHOWS ===== */
+.hero, #stage { background: transparent !important; }
+.hero-art img, .stage-art img { opacity: 0.3 !important; }
+.hero-art::after {
+  background:
+    radial-gradient(65% 58% at 50% 42%, rgba(7, 5, 16, 0.3) 0%, rgba(7, 5, 16, 0.82) 72%, rgba(7, 5, 16, 0.96) 100%),
+    linear-gradient(180deg, rgba(7, 5, 16, 0.62) 0%, rgba(7, 5, 16, 0.12) 40%, rgba(7, 5, 16, 0.96) 100%) !important;
+}
+.hero-grid-lines {
+  background-image:
+    linear-gradient(to right, rgba(196, 160, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(196, 160, 255, 0.045) 1px, transparent 1px) !important;
+  opacity: 0.7;
+}
+.stage-art::after {
+  background: radial-gradient(65% 60% at 50% 44%, rgba(7, 5, 16, 0.35) 0%, rgba(7, 5, 16, 0.86) 74%, rgba(7, 5, 16, 0.97) 100%) !important;
+}
+.ambient-art { opacity: 0.55; }
+.ambient-art img { display: none; }
+
+/* ===== GLASS CHROME ===== */
+nav, .topbar {
+  background: rgba(8, 5, 18, 0.78) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom-color: var(--stroke) !important;
+}
+.mobile-drawer { background: rgba(12, 8, 23, 0.96) !important; }
+#arrivalModal { background: rgba(3, 2, 8, 0.86) !important; }
+.arrival-card { background: #0a0614 !important; }
+.arrival-shell {
+  background: linear-gradient(145deg, rgba(201, 170, 255, 0.42), rgba(124, 58, 237, 0.14) 42%, rgba(201, 170, 255, 0.28)) !important;
+  box-shadow: 0 32px 96px rgba(0, 0, 0, 0.88), 0 0 64px rgba(124, 58, 237, 0.28) !important;
+}
+.arrival-shell::before {
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(201, 170, 255, 0.5) 48deg, transparent 110deg, transparent 220deg, rgba(139, 92, 246, 0.36) 270deg, transparent 330deg) !important;
+}
+.search-wrap, .mod-card, .loader-card, .step, .cta-inner, .ip-box, .guest-box {
+  background: rgba(18, 12, 32, 0.72) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.mod-card:hover {
+  border-color: rgba(201, 170, 255, 0.42) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 28px rgba(124, 58, 237, 0.28);
+}
+.loader-card:hover, .step:hover, .ip-box:hover, .guest-box:hover {
+  border-color: rgba(201, 170, 255, 0.38) !important;
+}
+.ip-box::before, .guest-box::before {
+  background: linear-gradient(90deg, transparent, rgba(201, 170, 255, 0.5), transparent) !important;
+}
+
+/* ===== VIOLET BUTTONS ===== */
+.btn, a.btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.18s;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn-secondary, a.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.18s, background-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.btn-secondary:hover { transform: translateY(-1px); }
+.btn {
+  background: linear-gradient(100deg, #8b5cf6, #7c3aed) !important;
+  color: #fff !important;
+  box-shadow: var(--btn-glow) !important;
+}
+.btn:hover { background: linear-gradient(100deg, #9c6fff, #8b5cf6) !important; filter: brightness(1.04); }
+.btn::after { background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%) !important; }
+.btn-secondary {
+  background: rgba(18, 12, 32, 0.72) !important;
+  border: 1px solid var(--stroke-strong) !important;
+  color: var(--txt) !important;
+  backdrop-filter: blur(8px);
+}
+.btn-secondary:hover {
+  border-color: rgba(201, 170, 255, 0.55) !important;
+  background: rgba(28, 19, 48, 0.88) !important;
+  box-shadow: 0 0 22px rgba(124, 58, 237, 0.3);
+}
+.hero-actions .btn, .arrival-actions .btn, .cta-inner .btn, .install-actions .btn {
+  animation: jcBreathe 3.6s ease-in-out infinite;
+}
+@keyframes jcBreathe {
+  0%, 100% { box-shadow: 0 10px 28px rgba(124, 58, 237, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+  50% { box-shadow: 0 12px 38px rgba(139, 92, 246, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.34); }
+}
+.top-cta, .ip-box button, .guest-box button, #oreMenu a.om-main, .ad-cta-primary {
+  background: linear-gradient(100deg, #8b5cf6, #7c3aed) !important;
+  color: #fff !important;
+  box-shadow: var(--btn-glow) !important;
+}
+.top-cta:hover, .ip-box button:hover, .guest-box button:hover, #oreMenu a.om-main:hover, .cta a.primary:hover {
+  background: linear-gradient(100deg, #9c6fff, #8b5cf6) !important;
+}
+.cta a.primary {
+  background: linear-gradient(100deg, #8b5cf6, #7c3aed) !important;
+  color: #fff !important;
+  box-shadow: var(--btn-glow) !important;
+}
+.chip.on {
+  background: linear-gradient(100deg, #8b5cf6, #7c3aed) !important;
+  border-color: #8b5cf6 !important;
+  color: #fff !important;
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.45);
+}
+#soundBtn.on { color: #c9aaff !important; border-color: rgba(201, 170, 255, 0.55) !important; box-shadow: 0 0 18px rgba(124, 58, 237, 0.35) !important; }
+.arrival-close { background: rgba(8, 5, 18, 0.9) !important; }
+.arrival-close:hover { background: #19112b !important; border-color: #c9aaff !important; }
+
+/* ===== BRAND ===== */
+.logo span { letter-spacing: 0.16em; font-weight: 700; }
+.logo img, .logo svg { filter: drop-shadow(0 0 10px rgba(201, 170, 255, 0.6)); }
+.splash-star, .arrival-emblem, .ad-star {
+  filter: drop-shadow(0 0 20px rgba(201, 170, 255, 0.7)) !important;
+}
+.shimmer-text {
+  background: linear-gradient(110deg, #b9a3ee 0%, #f5efff 28%, #8f7bc4 54%, #ffffff 78%, #b9a3ee 100%) !important;
+  background-size: 220% 100% !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+.hero-kicker span:first-child {
+  color: #e4d9ff;
+  border: 1px solid rgba(196, 160, 255, 0.28);
+  background: rgba(124, 58, 237, 0.16);
+  border-radius: 999px;
+  padding: 3px 11px;
+}
+.arrival-kicker span:first-child {
+  color: #e4d9ff;
+  border: 1px solid rgba(196, 160, 255, 0.28);
+  background: rgba(124, 58, 237, 0.16);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.mod-icon { background: #0a0614 !important; }
+.arrival-pillar .idx { color: #c9aaff; opacity: 0.85; }
+.mod-card, .loader-card, .step, .cta-inner { border-radius: 14px; }
+
+/* ===== PAGE SPECIFIC ===== */
+.wrap h1 { letter-spacing: 0.01em; }
+.ip-box .ip, .guest-box .txt { color: #e9e0ff !important; }
+.install-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.install-actions .btn, .install-actions .btn-secondary { min-height: 44px; }
+.step .ip-box { margin-top: 16px; max-width: none; }
+.step .ip-box .ip {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: clamp(11.5px, 2.2vw, 13px);
+  text-align: left;
+}
+.step .ip-box::before { display: none; }
+.hero-note {
+  margin-top: 18px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.hero-art img { object-position: center 42%; }
+.stage-art img { object-position: center 44%; }
+
+@media (prefers-reduced-motion: reduce) {
+  #justiceBg .jb { animation: none !important; }
+  .hero-actions .btn, .arrival-actions .btn, .cta-inner .btn, .install-actions .btn { animation: none !important; }
+  #justiceBg canvas { display: none; }
+}

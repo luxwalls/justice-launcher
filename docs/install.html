@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070510">
+<title>Install — Justice Launcher</title>
+<meta name="description" content="How to install Justice Launcher v0.1.0 on Windows and Linux: installer, portable zip, self-contained Linux package, and SHA-256 verification.">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<style>
+:root{
+  --bg:#070510;
+  --surface:#120c20;
+  --stroke:#261c3d;
+  --stroke-strong:#43325f;
+  --txt:#f1edfb;
+  --dim:#a99fc4;
+  --muted:#726788;
+  --glow-s:0 0 14px rgba(196,160,255,0.22),0 0 32px rgba(196,160,255,0.1);
+  --glow-l:0 0 24px rgba(196,160,255,0.28),0 0 64px rgba(196,160,255,0.14);
+  --btn-glow:0 0 24px rgba(255,255,255,0.14);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  position:relative;background:var(--bg);color:var(--txt);min-height:100dvh;
+  font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow-x:hidden;
+  animation:pageIn .45s ease both;
+}
+@keyframes pageIn{from{opacity:0}to{opacity:1}}
+body.fading{animation:pageOut .25s ease forwards}
+@keyframes pageOut{to{opacity:0}}
+a{color:var(--txt)}
+
+.ambient-art{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+}
+.ambient-art img{
+  width:100%;height:100%;object-fit:cover;object-position:center 36%;
+  opacity:0.24;filter:contrast(1.08);
+}
+.ambient-art::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(65% 58% at 50% 25%,rgba(7,5,16,0.45) 0%,rgba(7,5,16,0.92) 72%,#070510 100%);
+}
+
+.shimmer-text{
+  background:linear-gradient(110deg,#c9bff0 0%,#f1edfb 28%,#a99fc4 54%,#ffffff 78%,#c9bff0 100%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:shimmer 6s ease-in-out infinite;
+}
+@keyframes shimmer{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+
+#splash{
+  position:fixed;inset:0;z-index:400;background:#070510;
+  display:grid;place-items:center;transition:opacity .75s ease;contain:paint;
+  animation:splashAutoGone .75s ease 2.6s forwards;
+}
+#splash.gone{opacity:0;pointer-events:none;visibility:hidden}
+@keyframes splashAutoGone{to{opacity:0;visibility:hidden;pointer-events:none}}
+.splash-inner{text-align:center;padding:24px;max-width:92vw}
+.splash-star{
+  width:52px;height:52px;margin:0 auto 18px;
+  filter:drop-shadow(0 0 18px rgba(196,160,255,0.55));
+  animation:starSpin 3s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes starSpin{0%{opacity:0;transform:scale(.65) rotate(-45deg)}60%{opacity:1;transform:scale(1.06) rotate(6deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.ns-word{
+  font-family:'Outfit',sans-serif;font-weight:800;
+  font-size:clamp(28px,7vw,70px);color:#f1edfb;
+  letter-spacing:.08em;line-height:1.15;
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;
+  text-shadow:var(--glow-l);
+}
+.ns-word .wrd{display:inline-flex;white-space:nowrap}
+.ns-word span{display:inline-block;opacity:0;transform:translateY(22px);animation:letterIn .5s cubic-bezier(.16,1,.3,1) forwards}
+.ns-word .sp{width:.4em}
+@keyframes letterIn{to{opacity:1;transform:none}}
+.splash-line{
+  width:min(360px,62vw);height:1px;background:linear-gradient(90deg,transparent,#f1edfb,transparent);
+  margin:22px auto 0;transform:scaleX(0);transform-origin:50% 50%;
+  animation:lineGrow .8s cubic-bezier(.6,0,.4,1) .4s forwards;
+}
+@keyframes lineGrow{to{transform:scaleX(1)}}
+.splash-credit{margin-top:20px;font-size:13px;letter-spacing:.28em;color:var(--dim);opacity:0;text-transform:lowercase;animation:creditIn .7s ease .75s forwards}
+@keyframes creditIn{to{opacity:.9}}
+.splash-founder{margin-top:10px;font-family:'JetBrains Mono',monospace;font-weight:600;font-size:11px;letter-spacing:.22em;color:#f1edfb;text-transform:lowercase;opacity:0;animation:creditIn .7s ease 1.05s forwards}
+
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:calc(12px + env(safe-area-inset-top, 0px)) clamp(16px,4vw,42px) 12px;
+  background:rgba(7,5,16,0.84);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--stroke);
+}
+.back{
+  display:inline-flex;align-items:center;gap:8px;min-height:40px;
+  color:var(--dim);text-decoration:none;font-weight:600;font-size:13px;
+  padding:8px 14px;border-radius:10px;border:1px solid var(--stroke);background:var(--surface);
+  white-space:nowrap;flex-shrink:0;transition:color .2s,border-color .2s;
+}
+.back:hover{color:#f1edfb;border-color:var(--stroke-strong)}
+.top-cta{
+  display:inline-flex;align-items:center;gap:8px;min-height:40px;
+  font-weight:700;font-size:13px;color:#070510;background:#f1edfb;
+  border-radius:10px;padding:9px 16px;text-decoration:none;white-space:nowrap;flex-shrink:0;
+  box-shadow:var(--btn-glow);transition:background-color .18s,transform .18s;
+}
+.top-cta:hover{background:#fff;transform:translateY(-1px)}
+
+.wrap{position:relative;z-index:1;max-width:min(820px, 94vw);margin:0 auto;padding:clamp(96px, 14vh, 130px) clamp(16px, 4vw, 24px) 76px}
+h1{
+  font-family:'Outfit',sans-serif;font-weight:800;
+  font-size:clamp(32px,6.5vw,60px);letter-spacing:-0.02em;text-align:center;text-wrap:balance;
+}
+.sub{margin-top:14px;color:#c9bff0;font-size:clamp(14px,2.2vw,17px);text-align:center;line-height:1.65;max-width:580px;margin-left:auto;margin-right:auto}
+
+.ip-box{
+  position:relative;overflow:hidden;
+  margin:34px auto 0;max-width:560px;display:flex;align-items:center;gap:12px;
+  padding:12px 12px 12px 20px;background:var(--surface);
+  border:1px solid var(--stroke-strong);border-radius:14px;
+  box-shadow:0 0 32px rgba(255,255,255,0.06);
+}
+.ip-box::before{
+  content:'';position:absolute;top:0;left:15%;right:15%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(196,160,255,0.35),transparent);
+}
+.ip-box .ip{
+  flex:1;min-width:0;font-family:'JetBrains Mono',monospace;font-weight:600;
+  font-size:clamp(13px,2.8vw,18px);color:#f1edfb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ip-box button{
+  flex:none;font-family:inherit;font-weight:700;font-size:12px;min-height:40px;
+  color:#070510;background:#f1edfb;border:none;border-radius:10px;
+  cursor:pointer;padding:10px 18px;box-shadow:var(--btn-glow);
+  white-space:nowrap;flex-shrink:0;transition:transform .18s,background-color .18s;
+}
+.ip-box button:hover{background:#fff;transform:translateY(-1px)}
+.ip-box button.copied{background:#b9aee0}
+
+.steps{margin-top:38px;display:grid;gap:14px}
+.step{
+  display:flex;gap:18px;align-items:flex-start;
+  background:var(--surface);border:1px solid var(--stroke);border-radius:14px;
+  padding:clamp(18px,3vw,24px);transition:border-color .2s;
+}
+.step:hover{border-color:rgba(196,160,255,0.22)}
+.step .num{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:18px;color:#f1edfb;flex:none;padding-top:2px}
+.step h3{font-family:'Outfit',sans-serif;font-size:16px;font-weight:700;color:#f1edfb}
+.step p{margin-top:6px;font-size:13.5px;color:var(--dim);line-height:1.65}
+.step a{color:#f1edfb;text-decoration:underline;text-underline-offset:4px;font-weight:600}
+
+.wake{
+  margin-top:26px;background:var(--surface);border:1px solid var(--stroke);
+  border-radius:14px;padding:18px 22px;font-size:13.5px;color:var(--dim);line-height:1.7;
+}
+.wake b{color:#f1edfb}
+.note{margin-top:22px;font-size:12.5px;color:var(--muted);line-height:1.7;text-align:center;max-width:580px;margin-left:auto;margin-right:auto}
+.note b{color:var(--dim)}
+
+footer{position:relative;z-index:1;border-top:1px solid var(--stroke);padding:28px 20px calc(28px + env(safe-area-inset-bottom, 0px));text-align:center;font-size:12px;color:var(--muted)}
+footer b{color:#f1edfb;font-weight:600}
+footer a{color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+footer a:hover{color:#f1edfb}
+
+@media (max-width:520px){
+  .ip-box{flex-direction:column;align-items:stretch;padding:14px}
+  .ip-box .ip{text-align:center}
+  .ip-box button{width:100%;min-height:44px}
+  .step{gap:14px}
+}
+</style>
+<link rel="stylesheet" href="assets/justice.css">
+<script src="assets/justice.js" defer></script>
+</head>
+<body>
+<div class="ambient-art" aria-hidden="true">
+  <img src="assets/justice-aurora.jpg" alt="" decoding="async" referrerpolicy="no-referrer">
+</div>
+<div id="splash"><div class="splash-inner">
+  <svg class="splash-star" viewBox="0 0 16 16" fill="none" aria-hidden="true" shape-rendering="crispEdges"><rect x="5" y="0" width="1" height="1" fill="#decbfc"/><rect x="6" y="0" width="1" height="1" fill="#dfcdfd"/><rect x="7" y="0" width="1" height="1" fill="#d8c6fd"/><rect x="8" y="0" width="1" height="1" fill="#cfbbfd"/><rect x="9" y="0" width="1" height="1" fill="#d1befd"/><rect x="10" y="0" width="1" height="1" fill="#d3c2fb"/><rect x="4" y="1" width="1" height="1" fill="#e8d9fb"/><rect x="5" y="1" width="1" height="1" fill="#e3d2fc"/><rect x="6" y="1" width="1" height="1" fill="#deccfd"/><rect x="7" y="1" width="1" height="1" fill="#d6c4fc"/><rect x="8" y="1" width="1" height="1" fill="#cebbfc"/><rect x="9" y="1" width="1" height="1" fill="#d3c0f8"/><rect x="2" y="2" width="1" height="1" fill="#e6d4f9"/><rect x="3" y="2" width="1" height="1" fill="#dbc7fa"/><rect x="4" y="2" width="1" height="1" fill="#d7c2fb"/><rect x="5" y="2" width="1" height="1" fill="#cfbafa"/><rect x="6" y="2" width="1" height="1" fill="#c7b0fb"/><rect x="7" y="2" width="1" height="1" fill="#cebbfe"/><rect x="2" y="3" width="1" height="1" fill="#e6d5fc"/><rect x="3" y="3" width="1" height="1" fill="#deccfc"/><rect x="4" y="3" width="1" height="1" fill="#d7c3fc"/><rect x="5" y="3" width="1" height="1" fill="#cfbafc"/><rect x="6" y="3" width="1" height="1" fill="#c6b3fd"/><rect x="7" y="3" width="1" height="1" fill="#cbb8fb"/><rect x="1" y="4" width="1" height="1" fill="#d7c3fa"/><rect x="2" y="4" width="1" height="1" fill="#d8c5fb"/><rect x="3" y="4" width="1" height="1" fill="#ceb9f9"/><rect x="4" y="4" width="1" height="1" fill="#c2adf5"/><rect x="5" y="4" width="1" height="1" fill="#c1aef5"/><rect x="6" y="4" width="1" height="1" fill="#c5b3f9"/><rect x="1" y="5" width="1" height="1" fill="#d8c6fb"/><rect x="2" y="5" width="1" height="1" fill="#d4c1fc"/><rect x="3" y="5" width="1" height="1" fill="#c8b4f8"/><rect x="4" y="5" width="1" height="1" fill="#bca7f5"/><rect x="5" y="5" width="1" height="1" fill="#b9a8f2"/><rect x="0" y="6" width="1" height="1" fill="#9987bf"/><rect x="1" y="6" width="1" height="1" fill="#c3aef6"/><rect x="2" y="6" width="1" height="1" fill="#c4aef7"/><rect x="3" y="6" width="1" height="1" fill="#b59cf1"/><rect x="4" y="6" width="1" height="1" fill="#a58aef"/><rect x="5" y="6" width="1" height="1" fill="#a48dee"/><rect x="0" y="7" width="1" height="1" fill="#9180ba"/><rect x="1" y="7" width="1" height="1" fill="#c5b0f9"/><rect x="2" y="7" width="1" height="1" fill="#c6b1fa"/><rect x="3" y="7" width="1" height="1" fill="#b69ff4"/><rect x="4" y="7" width="1" height="1" fill="#a68cf0"/><rect x="5" y="7" width="1" height="1" fill="#a48fef"/><rect x="0" y="8" width="1" height="1" fill="#7b67b5"/><rect x="1" y="8" width="1" height="1" fill="#ab8ef3"/><rect x="2" y="8" width="1" height="1" fill="#ad90f5"/><rect x="3" y="8" width="1" height="1" fill="#bfa6f8"/><rect x="4" y="8" width="1" height="1" fill="#d0bafc"/><rect x="5" y="8" width="1" height="1" fill="#cfbefa"/><rect x="0" y="9" width="1" height="1" fill="#7c69b5"/><rect x="1" y="9" width="1" height="1" fill="#a98ef1"/><rect x="2" y="9" width="1" height="1" fill="#aa8ef2"/><rect x="3" y="9" width="1" height="1" fill="#baa1f5"/><rect x="4" y="9" width="1" height="1" fill="#c9b3f9"/><rect x="5" y="9" width="1" height="1" fill="#ccbaf9"/><rect x="6" y="9" width="1" height="1" fill="#dbc9fb"/><rect x="1" y="10" width="1" height="1" fill="#9a81e6"/><rect x="2" y="10" width="1" height="1" fill="#9b80e9"/><rect x="3" y="10" width="1" height="1" fill="#a88df0"/><rect x="4" y="10" width="1" height="1" fill="#b398f8"/><rect x="5" y="10" width="1" height="1" fill="#c1a8f9"/><rect x="6" y="10" width="1" height="1" fill="#ceb8fc"/><rect x="7" y="10" width="1" height="1" fill="#d4c2fe"/><rect x="1" y="11" width="1" height="1" fill="#836dc6"/><rect x="2" y="11" width="1" height="1" fill="#a288ec"/><rect x="3" y="11" width="1" height="1" fill="#ac91f4"/><rect x="4" y="11" width="1" height="1" fill="#b59bfa"/><rect x="5" y="11" width="1" height="1" fill="#b69cf6"/><rect x="6" y="11" width="1" height="1" fill="#b79ef2"/><rect x="7" y="11" width="1" height="1" fill="#bfa8f3"/><rect x="8" y="11" width="1" height="1" fill="#cdb9f6"/><rect x="9" y="11" width="1" height="1" fill="#c1b2e6"/><rect x="13" y="11" width="1" height="1" fill="#cfbafa"/><rect x="14" y="11" width="1" height="1" fill="#c9b4f8"/><rect x="15" y="11" width="1" height="1" fill="#c4aff7"/><rect x="2" y="12" width="1" height="1" fill="#b39af5"/><rect x="3" y="12" width="1" height="1" fill="#b59bf9"/><rect x="4" y="12" width="1" height="1" fill="#b69cfb"/><rect x="5" y="12" width="1" height="1" fill="#aa8ef3"/><rect x="6" y="12" width="1" height="1" fill="#9d7eea"/><rect x="7" y="12" width="1" height="1" fill="#af93f1"/><rect x="8" y="12" width="1" height="1" fill="#c3abf9"/><rect x="9" y="12" width="1" height="1" fill="#c5b0f3"/><rect x="10" y="12" width="1" height="1" fill="#d3bffd"/><rect x="11" y="12" width="1" height="1" fill="#cfbbfc"/><rect x="12" y="12" width="1" height="1" fill="#b9a6e6"/><rect x="13" y="12" width="1" height="1" fill="#c4b1f2"/><rect x="14" y="12" width="1" height="1" fill="#c9b6fa"/><rect x="15" y="12" width="1" height="1" fill="#c3b0f6"/><rect x="2" y="13" width="1" height="1" fill="#b299f3"/><rect x="3" y="13" width="1" height="1" fill="#b59bf7"/><rect x="4" y="13" width="1" height="1" fill="#b69cf9"/><rect x="5" y="13" width="1" height="1" fill="#ab8ff4"/><rect x="6" y="13" width="1" height="1" fill="#9f81ee"/><rect x="7" y="13" width="1" height="1" fill="#a184ef"/><rect x="8" y="13" width="1" height="1" fill="#a589f2"/><rect x="9" y="13" width="1" height="1" fill="#bca4f5"/><rect x="10" y="13" width="1" height="1" fill="#d2befd"/><rect x="11" y="13" width="1" height="1" fill="#cebafc"/><rect x="12" y="13" width="1" height="1" fill="#c9b4fc"/><rect x="13" y="13" width="1" height="1" fill="#cab7fb"/><rect x="14" y="13" width="1" height="1" fill="#cdbcfb"/><rect x="3" y="14" width="1" height="1" fill="#917ac6"/><rect x="4" y="14" width="1" height="1" fill="#b097f1"/><rect x="5" y="14" width="1" height="1" fill="#ab90f4"/><rect x="6" y="14" width="1" height="1" fill="#a083ef"/><rect x="7" y="14" width="1" height="1" fill="#9f84ef"/><rect x="8" y="14" width="1" height="1" fill="#9e85ee"/><rect x="9" y="14" width="1" height="1" fill="#ac92f1"/><rect x="10" y="14" width="1" height="1" fill="#b9a0f7"/><rect x="11" y="14" width="1" height="1" fill="#b79ef7"/><rect x="12" y="14" width="1" height="1" fill="#b39def"/><rect x="13" y="14" width="1" height="1" fill="#9586b9"/><rect x="5" y="15" width="1" height="1" fill="#a286ee"/><rect x="6" y="15" width="1" height="1" fill="#a288ef"/><rect x="7" y="15" width="1" height="1" fill="#9e85ed"/><rect x="8" y="15" width="1" height="1" fill="#9c84ec"/><rect x="9" y="15" width="1" height="1" fill="#a58bf1"/><rect x="10" y="15" width="1" height="1" fill="#ab91f6"/><rect x="11" y="15" width="1" height="1" fill="#ac94f6"/><rect x="12" y="15" width="1" height="1" fill="#54457a"/></svg>
+  <div class="ns-word" id="splashWord"></div>
+  <div class="splash-line"></div>
+  <div class="splash-credit">justice launcher · v0.1.0</div>
+  <div class="splash-founder">windows + linux</div>
+</div></div>
+
+<header class="topbar">
+  <a class="back" href="index.html">&larr; Justice Launcher</a>
+  <a class="top-cta" href="https://github.com/luxwalls/justice-launcher/releases/tag/v0.1.0" target="_blank" rel="noopener">Download v0.1.0</a>
+</header>
+
+<main class="wrap">
+  <h1 class="shimmer-text">INSTALL JUSTICE LAUNCHER</h1>
+  <p class="sub">Pick your platform. Every file is in the v0.1.0 release, with SHA-256 checksums in <code style="font-family:'JetBrains Mono',monospace;color:#e9e0ff">SHA256SUMS.txt</code>.</p>
+
+  <div class="install-actions">
+    <a class="btn" href="https://github.com/luxwalls/justice-launcher/releases/download/v0.1.0/Justice-Launcher-Setup-0.1.0-x64.exe" target="_blank" rel="noopener">Windows Installer (.exe) ↗</a>
+    <a class="btn" href="https://github.com/luxwalls/justice-launcher/releases/download/v0.1.0/Justice-Launcher-0.1.0-linux-x64.tar.xz" target="_blank" rel="noopener">Linux (.tar.xz) ↗</a>
+    <a class="btn-secondary" href="https://github.com/luxwalls/justice-launcher/releases/download/v0.1.0/Justice-Launcher-0.1.0-windows-x64-portable.zip" target="_blank" rel="noopener">Windows Portable (.zip)</a>
+    <a class="btn-secondary" href="https://github.com/luxwalls/justice-launcher/releases/download/v0.1.0/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+  </div>
+
+  <div class="steps">
+    <div class="step"><div class="num">01</div><div>
+      <h3>Windows 10/11, 64-bit — Installer (recommended)</h3>
+      <p>Download <b style="color:#e4d9ff">Justice-Launcher-Setup-0.1.0-x64.exe</b> and run it. It includes the WebView2 Runtime, so it installs without internet. The file is not code-signed: if SmartScreen shows a warning, click <b style="color:#e4d9ff">More info &rarr; Run anyway</b>.</p>
+    </div></div>
+    <div class="step"><div class="num">02</div><div>
+      <h3>Windows Portable — .zip</h3>
+      <p>Download <b style="color:#e4d9ff">Justice-Launcher-0.1.0-windows-x64-portable.zip</b>, unzip it, and run <b style="color:#e4d9ff">Justice Launcher.exe</b>. Keep <b style="color:#e4d9ff">WebView2Loader.dll</b> in the same folder. Do not run the Windows files with Wine on Linux: WebView2 does not work in Wine.</p>
+    </div></div>
+    <div class="step"><div class="num">03</div><div>
+      <h3>Linux, 64-bit (self-contained)</h3>
+      <p>Download <b style="color:#e4d9ff">Justice-Launcher-0.1.0-linux-x64.tar.xz</b>, then extract it and start the launcher. The package includes WebKit, GTK and Java 25. It needs an X11 desktop or XWayland, a working OpenGL driver, and glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch).</p>
+      <div class="ip-box">
+        <span class="ip" id="cmdText">tar -xJf Justice-Launcher-0.1.0-linux-x64.tar.xz &amp;&amp; ./Justice-Launcher-linux-x64/JusticeLauncher.sh</span>
+        <button type="button" data-copy="tar -xJf Justice-Launcher-0.1.0-linux-x64.tar.xz &amp;&amp; ./Justice-Launcher-linux-x64/JusticeLauncher.sh">Copy Command</button>
+      </div>
+    </div></div>
+    <div class="step"><div class="num">04</div><div>
+      <h3>Verify the download (optional)</h3>
+      <p>Put <b style="color:#e4d9ff">SHA256SUMS.txt</b> in the same folder as the downloaded files, then run the check below. On Windows PowerShell, use <code style="font-family:'JetBrains Mono',monospace;color:#e9e0ff">Get-FileHash .\Justice-Launcher-Setup-0.1.0-x64.exe -Algorithm SHA256</code>.</p>
+      <div class="ip-box">
+        <span class="ip">sha256sum -c SHA256SUMS.txt</span>
+        <button type="button" data-copy="sha256sum -c SHA256SUMS.txt">Copy Command</button>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="wake"><b>Java note:</b> Java 25 is included in the Linux package. On Windows, Minecraft 26.4.1 needs Java 25 on your PC. Accounts are offline profiles only.</div>
+  <p class="note"><b>More help:</b> Read <a href="https://github.com/luxwalls/justice-launcher/blob/main/README.md" target="_blank" rel="noopener" style="color:#e4d9ff;text-decoration:underline">the README</a> or open the <a href="https://github.com/luxwalls/justice-launcher/releases/tag/v0.1.0" target="_blank" rel="noopener" style="color:#e4d9ff;text-decoration:underline">v0.1.0 release</a>.</p>
+</main>
+
+<footer><b>JUSTICE LAUNCHER</b> · install guide · Windows + Linux · v0.1.0 · <a href="https://github.com/luxwalls/justice-launcher/releases/tag/v0.1.0" target="_blank" rel="noopener">releases</a></footer>
+
+<script>
+const splashWord = document.getElementById('splashWord');
+'INSTALL GUIDE'.split(' ').forEach((w, wi) => {
+  const wrd = document.createElement('span');
+  wrd.className = 'wrd';
+  [...w].forEach((ch, i) => {
+    const s = document.createElement('span');
+    s.textContent = ch;
+    s.style.animationDelay = (wi * 0.35 + i * 0.04) + 's';
+    wrd.appendChild(s);
+  });
+  splashWord.appendChild(wrd);
+  if (wi === 0) {
+    const sp = document.createElement('span');
+    sp.className = 'sp';
+    splashWord.appendChild(sp);
+  }
+});
+setTimeout(() => document.getElementById('splash').classList.add('gone'), 2200);
+
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href*=".html"]');
+  if (!a || a.target === '_blank') return;
+  e.preventDefault();
+  document.body.classList.add('fading');
+  setTimeout(() => { location.href = a.href; }, 240);
+});
+
+document.querySelectorAll('[data-copy]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const text = btn.getAttribute('data-copy').replace(/&amp;/g, '&');
+    try { await navigator.clipboard.writeText(text); } catch (err) { /* clipboard optional */ }
+    const old = btn.textContent;
+    btn.textContent = 'Copied ✓';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = old;
+      btn.classList.remove('copied');
+    }, 1600);
+  });
+});
+</script>
+</body>
+</html>
