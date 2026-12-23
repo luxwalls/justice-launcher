@@ -1,15 +1,22 @@
-name: Windows installer
+name: Windows and Linux installers
 
-# Builds the Windows NSIS installer on a Windows runner and attaches it to the
-# v0.1.0 release. The installer embeds the WebView2 offline installer, so it
-# is too large to upload by hand (about 290 MB).
+# Builds the Windows NSIS installer, the Windows portable zip and the
+# self-contained Linux package on GitHub runners and attaches them to the
+# v0.1.0 release. The Windows installer embeds the WebView2 offline installer,
+# so it is too large to upload by hand (about 290 MB).
 #
 # Jobs:
 #   1. wardrobe-mod: builds the optional Justice Wardrobe Fabric mod for each
 #      supported Minecraft version. Best effort: if a mod build fails, the
 #      launcher still builds and simply ships without that mod jar.
-#   2. build: builds the launcher and the NSIS installer. The mod jars land in
-#      src-tauri/resources/wardrobe and are bundled into the app.
+#   2. build: builds the launcher and the NSIS installer on Windows, plus the
+#      portable zip. The mod jars land in src-tauri/resources/wardrobe and are
+#      bundled into the app.
+#   3. linux-build: builds the launcher on Ubuntu 24.04 and packs the
+#      self-contained Linux package (WebKit, GTK, Java 25) with
+#      scripts/bundle-linux.sh, then uploads it.
+#   4. checksums: downloads the three packages from the release, refreshes
+#      README.txt from release/README.txt and writes SHA256SUMS.txt.
 #
 # Trigger: a push that touches this file, or Run workflow.
 
@@ -106,3 +113,78 @@ jobs:
           ls -la portable
           (cd portable && 7z a -tzip ../Justice-Launcher-0.1.0-windows-x64-portable.zip .)
           gh release upload v0.1.0 Justice-Launcher-0.1.0-windows-x64-portable.zip --clobber
+
+  linux-build:
+    runs-on: ubuntu-24.04
+    needs: [wardrobe-mod]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file pkg-config patchelf xz-utils \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-common
+
+      - name: Collect wardrobe mod jars
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: src-tauri/resources/wardrobe
+          pattern: wardrobe-*
+          merge-multiple: true
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build app (release, embedded frontend)
+        run: npm run tauri build -- --no-bundle
+
+      - name: Bundle launcher, WebKit, GTK libraries and Java 25
+        env:
+          BUNDLE_VERSION: 0.1.0
+        run: bash scripts/bundle-linux.sh
+
+      - name: Upload Linux package to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v0.1.0 Justice-Launcher-0.1.0-linux-x64.tar.xz --clobber
+
+  checksums:
+    runs-on: ubuntu-24.04
+    needs: [build, linux-build]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refresh README.txt and SHA256SUMS.txt on the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download v0.1.0 --dir dist --clobber \
+            --pattern 'Justice-Launcher-Setup-0.1.0-x64.exe' \
+            --pattern 'Justice-Launcher-0.1.0-windows-x64-portable.zip' \
+            --pattern 'Justice-Launcher-0.1.0-linux-x64.tar.xz'
+          cp release/README.txt dist/README.txt
+          (
+            cd dist
+            sha256sum \
+              Justice-Launcher-Setup-0.1.0-x64.exe \
+              Justice-Launcher-0.1.0-windows-x64-portable.zip \
+              Justice-Launcher-0.1.0-linux-x64.tar.xz \
+              README.txt > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+          gh release upload v0.1.0 dist/README.txt dist/SHA256SUMS.txt --clobber

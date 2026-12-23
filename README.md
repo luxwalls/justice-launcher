@@ -30,6 +30,10 @@ Files are in [Releases](../../releases/tag/v0.1.0):
 
 Do not run the Windows files with Wine on Linux: WebView2 does not work in Wine. Use the Linux package instead.
 
+### Linux, 64-bit (self-contained)
+
+- `Justice-Launcher-0.1.0-linux-x64.tar.xz` - extract it and run `./Justice-Launcher-linux-x64/JusticeLauncher.sh`. It includes WebKit, GTK and Java 25. It needs an X11 desktop or XWayland, a working OpenGL driver, and glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch).
+
 ### Notes
 
 - Java 25 is included in the Linux package. On Windows, Minecraft 26.4.1 needs Java 25 on your PC.
@@ -73,6 +77,7 @@ Everything is split into small files so one feature can change without touching 
   - `wardrobe.rs` - saves the wardrobe files and syncs them into instances
   - `lib.rs` - app state and Tauri commands
 - `scripts/gen_wardrobe.py` - generates the 20 capes, 20 matching skins and `src/lib/wardrobe.ts`
+- `scripts/bundle-linux.sh` - builds the self-contained Linux package (libraries, WebKit helpers, Java 25, `tar.xz`); used by the Linux CI job
 - `wardrobe-mod/` - optional Fabric client mod (Justice Wardrobe) that shows the chosen cape and skin in game
 - `src-tauri/resources/wardrobe/` - mod jars bundled into the app (added by the build workflow)
 - `public/fonts/` - bundled UI fonts (no internet needed)
@@ -96,7 +101,7 @@ Everything is split into small files so one feature can change without touching 
 - The new downloader was tested on its own against real Mojang files: multi-part client download, cancel and resume, skip of valid files, 150 assets in parallel, clean failure on a missing file.
 - Forge and NeoForge: install code is included but not tested.
 - Accounts: Microsoft device-code start, token polling error path, Ely.by login error path, Ely.by token validate, authlib-injector download and the Ely.by authlib metadata were checked against the live services from this machine. A full Microsoft sign-in with a real Minecraft account and a full Ely.by sign-in with a real password were not done here. The sign-in window, account switching, sign-out and the locked player name were checked in the browser preview (demo mode).
-- Windows installer and portable zip are rebuilt by the workflow from the latest code. The Linux package is the earlier build and does not include the accounts screen yet.
+- Windows installer, portable zip and Linux package are rebuilt by the workflow from the latest code. The Linux job runs on Ubuntu 24.04 and builds the package with `scripts/bundle-linux.sh` (WebKit and GTK libraries, WebKit helper processes, Java 25). The Linux package from the workflow was not started on a real Linux desktop here.
 - Justice Wardrobe mod: source is included and the build workflow compiles it best effort, but it has not been run in game yet. Without the mod jar, capes show in the launcher only.
 
 This is an independent rebuild. It uses the official Mojang version manifest, Modrinth and the public Fabric, Forge and NeoForge endpoints.

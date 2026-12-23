@@ -4,6 +4,30 @@ Justice Launcher 0.1.0 - Windows x64 and Linux x64
 Everything you need is inside each package. You do not need to install
 any runtime, browser or Java.
 
+WHAT IS IN THIS BUILD (v0.1.0 final)
+------------------------------------
+- Accounts, from the account menu (top right):
+  * Microsoft (premium). The launcher shows a short code. Open
+    https://www.microsoft.com/link in your browser and type the code.
+    The account must own Minecraft: Java Edition. The session renews
+    itself with a saved refresh token.
+  * Ely.by (free). Sign in with your Ely.by email (or nickname) and
+    password. Two-factor codes are supported. The launcher downloads
+    authlib-injector on the first Ely.by launch so skins, capes and
+    online Ely.by servers work.
+  * Guest (offline). Type a name, no password.
+  Your password is never saved. Saved sessions are in accounts.json in
+  the launcher data folder.
+- Fast, resumable installs: parallel connections, multi-part big files,
+  retries, SHA-1 checks and a Cancel button. Download threads are set in
+  Settings.
+- Play dashboard: worlds, instance stats, playtime, disk use and tips.
+- Mods page: Modrinth mods, resource packs and shaders, filtered to the
+  instance version and loader, with required dependencies.
+- Wardrobe: 20 capes with matching skins, front and back preview.
+- Theme editor: 8 presets plus custom primary, secondary and background
+  colors.
+
 WINDOWS (10/11, 64-bit)
 -----------------------
 Justice-Launcher-Setup-0.1.0-x64.exe
@@ -34,6 +58,9 @@ Justice-Launcher-0.1.0-linux-x64.tar.xz
   Java 25. It does not need Wine and does not need extra packages.
   Needs an X11 desktop or XWayland, a working OpenGL driver, and
   glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+, Arch).
+  This Linux file is built from the same final code as the Windows
+  files. It has the account sign-in screen (Microsoft, Ely.by and
+  guest), the Mods page, capes and the faster downloader.
 
 MINECRAFT NOTES
 ---------------
@@ -42,12 +69,16 @@ MINECRAFT NOTES
   set the full path to java.exe, for example:
   C:\Program Files\Eclipse Adoptium\jdk-25\bin\java.exe
 - Internet access is needed to install a Minecraft instance the first time.
-- Accounts are offline profiles only. There is no Microsoft login.
+- Microsoft sign-in needs a Microsoft account that owns Minecraft: Java
+  Edition. If the account has no Xbox profile, sign in once at xbox.com.
+- Ely.by sign-in needs an Ely.by account (free at account.ely.by).
 
 NOTES
 -----
 - The Windows files are not code-signed. Windows SmartScreen may show a
   warning. Click "More info", then "Run anyway".
-- The launchers were not run on a Windows PC during the build. Please
-  report any error you see, with the text from the error.
+- The Windows files were not run on a Windows PC during the build.
+- The Linux package was built on Ubuntu 24.04 by GitHub Actions. It was
+  not started on a real Linux desktop during the build.
+- Please report any error you see, with the text from the error.
 - SHA-256 checksums are in SHA256SUMS.txt.
